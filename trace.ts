@@ -150,6 +150,7 @@ export function readTrace(messages: readonly Message[], claim: CuratedClaim) {
     final: { id: final.message_id, ...finalFinding },
     evidence: {
       id: result.message_id,
+      callId: call.call_id,
       source: followup,
       excerpts: claim.excerpts.map((range) => ({ ...range, text: sourceLines(followup, range) })),
     },
