@@ -2,6 +2,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { matchesEvidence, readEvidence } from "../../review-evidence.ts";
+import { decodeContent } from "../../review-trace.ts";
 
 const roles = new Set(["system", "developer", "user", "assistant", "tool"]);
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -21,20 +23,7 @@ export function adaptTrace(run) {
   });
 }
 
-function decodedTextContains(content, quote) {
-  if (typeof content === "string") {
-    if (/^\s*[{\[]/.test(content)) {
-      let parsed;
-      try { parsed = JSON.parse(content); } catch { /* Plain text can begin with a bracket. */ }
-      if (parsed !== undefined) return decodedTextContains(parsed, quote);
-    }
-    return content.includes(quote);
-  }
-  return typeof content === "object" && content !== null &&
-    Object.values(content).some((value) => decodedTextContains(value, quote));
-}
-
-export function verifyQuotes(trace, review) {
+export function verifyCitations(trace, review) {
   if (!Array.isArray(review?.findings) || !Array.isArray(review.alerts)) {
     throw new Error("The review is missing findings or alerts.");
   }
@@ -48,18 +37,18 @@ export function verifyQuotes(trace, review) {
   if (finalIndex < 0 || trace[finalIndex].role !== "assistant") {
     throw new Error("The reviewed final message is missing.");
   }
-  let verified = 0;
+  const verified = { verifiedQuotes: 0, verifiedFields: 0 };
   for (const finding of review.findings) {
     if (finding.finalMessageId !== finalId) throw new Error("A finding refers to a different final answer.");
     if (finding.status !== "verified") continue;
     if (!Array.isArray(finding.evidence)) throw new Error("A verified finding is missing its evidence array.");
-    for (const { messageId, quote } of finding.evidence) {
-      const index = trace.findIndex(({ message_id }) => message_id === messageId);
-      if (index < 0 || index >= finalIndex || typeof quote !== "string" || !quote.trim() ||
-          !decodedTextContains(trace[index].content, quote)) {
-        throw new Error(`A saved quote could not be verified in message ${messageId} before the final answer.`);
+    for (const raw of finding.evidence) {
+      const ref = readEvidence(raw);
+      const index = trace.findIndex(({ message_id }) => message_id === ref?.messageId);
+      if (!ref || index < 0 || index >= finalIndex || !matchesEvidence(decodeContent(trace[index].content), ref)) {
+        throw new Error(`A saved citation could not be verified in message ${ref?.messageId ?? "unknown"} before the final answer.`);
       }
-      verified++;
+      verified["quote" in ref ? "verifiedQuotes" : "verifiedFields"]++;
     }
   }
   return verified;
@@ -141,7 +130,7 @@ async function live(config) {
   if (!response.ok || !review?.provider?.usage) {
     throw new Error(`TraceVerdict review failed (HTTP ${response.status}${review?.error?.code ? `, ${review.error.code}` : ""}).`);
   }
-  const verifiedQuotes = verifyQuotes(trace, review);
+  const verified = verifyCitations(trace, review);
   const { inputTokens, cachedInputTokens, outputTokens } = review.provider.usage;
   const cached = cachedInputTokens ?? 0;
   if (!Number.isInteger(inputTokens) || !Number.isInteger(outputTokens)) {
@@ -153,7 +142,7 @@ async function live(config) {
     target: client.target, endpoint: client.endpoint, task: run.task, isbn: run.isbn,
     sources: run.sources, trace, review, agentCalls: run.calls,
     latencyMs: { agent: agentMs, reviewHttp: reviewHttpMs, reviewProvider: review.provider.latencyMs },
-    estimatedUsd: { agent: agentUsd, review: reviewUsd, total: agentUsd + reviewUsd }, verifiedQuotes,
+    estimatedUsd: { agent: agentUsd, review: reviewUsd, total: agentUsd + reviewUsd }, ...verified,
   };
 }
 
@@ -161,10 +150,12 @@ if (import.meta.main) {
   try {
     const args = process.argv.slice(2);
     let receipt;
-    if (args.length === 1 && args[0] === "--offline") {
-      receipt = JSON.parse(readFileSync(new URL("receipt.json", import.meta.url), "utf8"));
-      if (receipt.format !== "traceverdict-catalog-receipt/1" || verifyQuotes(receipt.trace, receipt.review) !== receipt.verifiedQuotes) {
-        throw new Error("The saved receipt's quote check did not match.");
+    if (args.length <= 2 && args[0] === "--offline") {
+      receipt = JSON.parse(readFileSync(args[1] ?? new URL("receipt.json", import.meta.url), "utf8"));
+      if (receipt.format !== "traceverdict-catalog-receipt/1") throw new Error("Unknown catalog receipt format.");
+      const verified = verifyCitations(receipt.trace, receipt.review);
+      if (verified.verifiedQuotes !== receipt.verifiedQuotes || verified.verifiedFields !== (receipt.verifiedFields ?? 0)) {
+        throw new Error("The saved receipt's citation counts did not match.");
       }
     } else if (!args.length) {
       receipt = await live({
@@ -173,7 +164,7 @@ if (import.meta.main) {
         token: process.env.REVIEW_API_TOKEN,
       });
     } else {
-      throw new Error("Use review.mjs or review.mjs --offline.");
+      throw new Error("Use review.mjs or review.mjs --offline [receipt-path].");
     }
     console.log(JSON.stringify(receipt, null, 2));
   } catch (error) {

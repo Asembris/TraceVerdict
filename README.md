@@ -81,13 +81,15 @@ The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"exa
 
 **Input.** POST a JSON array of 2–128 messages in chronological order, with a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant`, or `tool`), and `content` (a string, object, or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. Use stable, unique item IDs within each answer. The recommendation can be omitted and the findings array may be empty. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
 
-**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. It ignores simple Markdown and whitespace differences and edits to citation fields. `findings` contains the review for each change. A verified result includes a verdict, a short reason, and exact quotes with message IDs.
+**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. It ignores simple Markdown and whitespace differences and edits to citation fields. `findings` contains the review for each change. A verified result includes a verdict, a short reason, and evidence. Each citation is an exact text quote `{ messageId, quote }` or an exact scalar field `{ messageId, path, value }`.
+
+A field citation's [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) starts at the decoded message's `content`. For example, `{"messageId":"catalog-edition","path":"/output/record/publish_date","value":"2012"}` matches the string `"2012"`. Array indices start at zero. In object keys, write `~0` for `~` and `~1` for `/`. The server requires the cited field to exist and its JSON type and value to match exactly.
 
 - `supported_correction` means intervening evidence justifies the change.
 - `contradicted` means the final claim conflicts with logged evidence.
 - `insufficient_evidence` means the record does not resolve whether the change was justified.
 
-A removal cites the earlier finding and identifies the final message examined. `alerts` contains only verified contradictions. An `unverifiable` result has an issue instead of a verdict. The server checks quote text and message order. The assessment of what the evidence means comes from the reviewer. `provider` includes model, latency and token usage.
+A removal quotes the earlier finding and identifies the final message examined. `alerts` contains only verified contradictions. An `unverifiable` result has an issue instead of a verdict. The server verifies citations against messages before the final answer. The assessment of what the evidence means comes from the reviewer. `provider` includes model, latency and token usage.
 
 The endpoint limits request bodies to 192 KiB, model output to 8,000 tokens, and the request to 120 seconds. Invalid input and provider failures return a non-2xx status and an `error` object with a code and message.
 
