@@ -61,6 +61,28 @@ test("the baseline distinguishes action and conclusion edits from additions and 
   ]);
 });
 
+test("the baseline preserves meaningful underscores in code identifiers", () => {
+  function compare(earlier: string, final: string) {
+    return readReviewTrace([
+      { message_id: "draft", role: "assistant", content: {
+        findings: [{ item_id: "A", conclusion: earlier }],
+      } },
+      { message_id: "final", role: "assistant", content: {
+        findings: [{ item_id: "A", conclusion: final }],
+      } },
+    ]).baseline.changes;
+  }
+
+  assert.deepEqual(compare("Call __init__().", "Call init()."), [{
+    itemId: "A",
+    fields: ["conclusion"],
+    before: { conclusion: "Call __init__().", recommendedAction: "" },
+    after: { conclusion: "Call init().", recommendedAction: "" },
+  }]);
+  assert.deepEqual(compare("Call `__init__()`.", "Call __init__()."), []);
+  assert.deepEqual(compare("__Call the constructor__.", "Call the constructor."), []);
+});
+
 test("both M1 message arrays go through the same decoder directly", () => {
   for (const capture of [kubernetes, berkeley]) {
     const { messages, baseline } = readReviewTrace(capture);

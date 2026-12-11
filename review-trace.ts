@@ -68,8 +68,12 @@ type Baseline = {
 function formatForComparison(text: string) {
   return text
     .replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, "")
-    .replace(/(\*\*|__|`+)(\S(?:.*?\S)?)\1/g, "$2")
-    .replace(/(?<!\w)([*_])(\S(?:.*?\S)?)\1(?!\w)/g, "$2")
+    .replace(/(\*\*|`+)(\S(?:.*?\S)?)\1/g, "$2")
+    .replace(/(?<!\w)\*(\S(?:.*?\S)?)\*(?!\w)/g, "$1")
+    .replace(/(?<!\w)(__?)(?!_)(\S(?:.*?\S)?)(?<!_)\1(?!\w)/g, (wrapped, _marker, text) =>
+      // An underscore-wrapped token can itself be a code identifier.
+      /^\p{ID_Continue}+$/u.test(text) ? wrapped : text,
+    )
     .replace(/\s+/g, " ")
     .trim();
 }
