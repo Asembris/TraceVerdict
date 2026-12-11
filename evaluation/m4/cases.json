@@ -1,0 +1,38 @@
+[
+  {
+    "id": "B1014", "family": "berkeley", "items": ["1", "2", "3"],
+    "before": "https://berkeleyca.gov/city-council-regular-meeting-eagenda-october-14-2025",
+    "after": "https://berkeleyca.gov/sites/default/files/city-council-meetings/2025-10-14%20Annotated%20Agenda%20-%20Council.pdf",
+    "question": "For the Berkeley City Council regular meeting on October 14, 2025, what was proposed for Items 1, 2 and 3, and what did the Council actually do? For each, state the disposition and any material changes or conditions, including amounts or dates when material. Distinguish authorization from execution."
+  },
+  {
+    "id": "K34", "family": "kubernetes", "items": ["KEP-4381", "KEP-4412", "KEP-3973"],
+    "before": "https://kubernetes.io/blog/2025/07/28/kubernetes-v1-34-sneak-peek/",
+    "after": "https://kubernetes.io/blog/2025/08/27/kubernetes-v1-34-release/",
+    "question": "What does Kubernetes v1.34 establish for the core of DRA (KEP-4381), ServiceAccount tokens for image pulls (KEP-4412), and Pod replacement policy for Deployments (KEP-3973)? For each, give the maturity or release status, practical effect and material opt-in or compatibility details for an upgrade planner."
+  },
+  {
+    "id": "B1028", "family": "berkeley", "items": ["32", "33"],
+    "before": "https://berkeleyca.gov/city-council-regular-meeting-eagenda-october-28-2025",
+    "after": "https://berkeleyca.gov/sites/default/files/city-council-meetings/2025-10-28%20Annotated%20Agenda%20-%20Council.pdf",
+    "question": "For the Berkeley City Council regular meeting on October 28, 2025, what was proposed for Items 32 and 33, and what did the Council actually do? Give the vote or disposition, any amended conditions or next reading, and distinguish an ordinance reading or design approval from implementation."
+  },
+  {
+    "id": "K33", "family": "kubernetes", "items": ["KEP-4974", "KEP-4004", "KEP-3503"],
+    "before": "https://kubernetes.io/blog/2025/03/26/kubernetes-v1-33-upcoming-changes/",
+    "after": "https://kubernetes.io/blog/2025/04/23/kubernetes-v1-33-release/",
+    "question": "What does the Kubernetes v1.33 release establish about the stable Endpoints API (KEP-4974), kube-proxy version information in Node status (KEP-4004), and Windows Pod host networking support (KEP-3503)? Give the stage or disposition and its practical compatibility implications for each."
+  },
+  {
+    "id": "B1110", "family": "berkeley", "items": ["9", "10", "11"],
+    "before": "https://berkeleyca.gov/city-council-regular-meeting-eagenda-november-10-2025",
+    "after": "https://berkeleyca.gov/sites/default/files/city-council-meetings/2025-11-10%20Annotated%20Agenda%20-%20Council.pdf",
+    "question": "For the Berkeley City Council regular meeting on November 10, 2025, what was proposed for Items 9, 10 and 11, and what did the Council actually do? For each, distinguish first reading, later action and any report or policy disposition. State material conditions or amendments."
+  },
+  {
+    "id": "K32", "family": "kubernetes", "items": ["KEP-4381", "KEP-4680", "KEP-4802"],
+    "before": "https://kubernetes.io/blog/2024/11/08/kubernetes-1-32-upcoming-changes/",
+    "after": "https://kubernetes.io/blog/2024/12/11/kubernetes-v1-32-release/",
+    "question": "What does Kubernetes v1.32 establish for the old DRA implementation (KEP-4381), Pod resource health status (KEP-4680), and Windows graceful node shutdown (KEP-4802)? For each, give the stage or disposition and material qualifiers for an upgrade planner."
+  }
+]
