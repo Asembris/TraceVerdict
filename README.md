@@ -33,6 +33,12 @@ The [deployed receipt](examples/library-catalog/receipt.json) captures the origi
 
 On December 11, 2026, the baseline found one changed item. The deployed GPT-6.2 Astra review marked it `unverifiable` with “Quote does not occur in message catalog-edition.” The API returned zero quotes and zero alerts. The agent took 9.585 s and the review HTTP request took 8.534 s. Estimated model spend was **$0.032724** based on the receipt's reported usage. [Mini pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
 
+The [structured-evidence replay](examples/library-catalog/structured-receipt.json) submitted the same trace once to the local production build. Vercel blocked the Preview build because the existing project was paused. GPT-6.2 Astra returned a verified `supported_correction` with five field citations and zero alerts. In `catalog-edition`, these included `/output/record/publish_date` → `"2012"` and `/output/record/languages/0/key` → `"/languages/eng"`. The review took 7.264 s over HTTP and cost an estimated $0.029024. The original response omitted the rejected quote, so its precise mismatch is unknown. [Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
+
+```powershell
+node examples/library-catalog/review.mjs --offline examples/library-catalog/structured-receipt.json
+```
+
 To adapt your own agent, preserve its ordered visible messages and stable IDs, including tool requests and results with public source URLs. Map your capture into `{ message_id, role, content }` as [the adapter](examples/library-catalog/review.mjs) does. Keep the same `item_id` for the same subject in the provisional and final `findings` arrays. Send the resulting array to the authorized endpoint using the format below.
 
 ## Run locally

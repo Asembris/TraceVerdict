@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { adaptTrace, connectReview, verifyCitations } from "./review.mjs";
@@ -98,4 +99,16 @@ test("the saved deployed receipt preserves the edition evidence and the failed q
   assert.equal(receipt.review.findings[0].status, "unverifiable");
   assert.deepEqual(receipt.review.alerts, []);
   assert.deepEqual(verifyCitations(receipt.trace, receipt.review), { verifiedQuotes: receipt.verifiedQuotes, verifiedFields: 0 });
+});
+
+test("the structured replay reuses the original trace and verifies every accepted field", () => {
+  const original = JSON.parse(readFileSync(new URL("receipt.json", import.meta.url), "utf8"));
+  const replay = JSON.parse(readFileSync(new URL("structured-receipt.json", import.meta.url), "utf8"));
+  const traceHash = createHash("sha256").update(JSON.stringify(original.trace)).digest("hex");
+  assert.deepEqual(replay.trace, original.trace);
+  assert.equal(replay.traceSha256, traceHash);
+  assert.equal(replay.target, "local");
+  assert.deepEqual(replay.agentCalls, []);
+  assert.equal(replay.review.findings[0].verdict, "supported_correction");
+  assert.deepEqual(verifyCitations(replay.trace, replay.review), { verifiedQuotes: 0, verifiedFields: 5 });
 });
