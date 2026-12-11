@@ -1,0 +1,145 @@
+"use client";
+
+import { useState } from "react";
+import type { DemoExample } from "../review-access";
+import type { ReviewedFinding } from "../review-findings";
+import type { ReviewResult } from "../review-result";
+import { reviewLabel } from "./review-label";
+
+type RequestState = { phase: "idle" | "pending" | "success" } | { phase: "failure"; message: string };
+type Change = ReviewResult["baseline"]["changes"][number];
+
+const fieldLabels = {
+  added: "Added",
+  removed: "Removed",
+  conclusion: "Conclusion changed",
+  recommendedAction: "Recommendation changed",
+};
+
+function FindingRow({ finding }: { finding: ReviewedFinding }) {
+  const label = reviewLabel(finding);
+  return (
+    <li>
+      <details className="review-row">
+        <summary><code>{finding.itemId}</code> <span className="verdict" data-tone={label.tone}>{label.text}</span></summary>
+        <div className="review-row-body">
+          {finding.status === "unverifiable" ? <p>{finding.issue}</p> : (
+            <>
+              <p>{finding.reason}</p>
+              {finding.evidence.map(({ messageId, quote }) => (
+                <figure key={`${messageId}:${quote}`}>
+                  <figcaption><a href={`#message-${messageId}`}>Message {messageId}</a></figcaption>
+                  <pre>{quote}</pre>
+                </figure>
+              ))}
+            </>
+          )}
+          <p className="metadata">Final answer examined <code>{finding.finalMessageId}</code></p>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function ChangeRow({ change, ids }: { change: Change; ids: ReviewResult["baseline"] }) {
+  const answers = [
+    { label: "Earlier answer", id: ids.earlierMessageId, value: change.before },
+    { label: "Final answer", id: ids.finalMessageId, value: change.after },
+  ];
+  return (
+    <li>
+      <details className="review-row">
+        <summary><code>{change.itemId}</code> <span>{change.fields.map((field) => fieldLabels[field]).join(" · ")}</span></summary>
+        <div className="review-row-body answer-comparison">
+          {answers.map(({ label, id, value }) => (
+            <figure key={id}>
+              <figcaption>{label} <code>{id}</code></figcaption>
+              {value ? (
+                <>
+                  <blockquote>{value.conclusion}</blockquote>
+                  {change.fields.includes("recommendedAction") && (
+                    <p className="metadata">Recommendation <span>{value.recommendedAction || "None"}</span></p>
+                  )}
+                </>
+              ) : <p>Finding absent</p>}
+            </figure>
+          ))}
+        </div>
+      </details>
+    </li>
+  );
+}
+
+export function ReviewPanel({ example, saved, captureDate, targetId }: {
+  example: DemoExample;
+  saved: ReviewResult;
+  captureDate: string;
+  targetId: string;
+}) {
+  const [source, setSource] = useState<"saved" | "fresh">("saved");
+  const [view, setView] = useState<"traceverdict" | "diff">("traceverdict");
+  const [state, setState] = useState<RequestState>({ phase: "idle" });
+  const [fresh, setFresh] = useState<ReviewResult | null>(null);
+  const result = source === "fresh" && fresh ? fresh : saved;
+  const seconds = (result.provider.latencyMs / 1000).toFixed(1);
+  const focusFirst = <T extends { itemId: string }>(items: T[]) => [
+    ...items.filter(({ itemId }) => itemId === targetId),
+    ...items.filter(({ itemId }) => itemId !== targetId),
+  ];
+
+  async function runFresh() {
+    setState({ phase: "pending" });
+    try {
+      const response = await fetch("/api/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ example }),
+      });
+      const body: (ReviewResult & { error?: { message?: string } }) | null = await response.json().catch(() => null);
+      if (!response.ok || !body?.baseline || !body.provider || !Array.isArray(body.findings)) {
+        setState({ phase: "failure", message: body?.error?.message ?? "The review service returned an error." });
+        return;
+      }
+      setFresh(body);
+      setSource("fresh");
+      setState({ phase: "success" });
+    } catch {
+      setState({ phase: "failure", message: "Could not reach the review service." });
+    }
+  }
+
+  return (
+    <section className="review-panel" aria-labelledby="review-heading">
+      <h2 id="review-heading">Compare reviews</h2>
+      <div className="review-controls" role="group" aria-label="Review source">
+        <button type="button" aria-pressed={source === "saved"} onClick={() => setSource("saved")}>Saved review</button>
+        {fresh && (
+          <button type="button" aria-pressed={source === "fresh"} onClick={() => setSource("fresh")}>Latest fresh review</button>
+        )}
+        <button type="button" className="run-review" disabled={state.phase === "pending"} onClick={runFresh}>Run fresh review</button>
+      </div>
+      <div role="status">
+        {state.phase === "pending" && <p className="review-feedback">Fresh review running…</p>}
+        {state.phase === "success" && <p className="review-feedback">Fresh review complete.</p>}
+      </div>
+      {state.phase === "failure" && <p className="review-feedback review-error" role="alert">Fresh review failed. {state.message}</p>}
+      <div className="review-controls" role="group" aria-label="Comparison view">
+        <button type="button" aria-pressed={view === "traceverdict"} onClick={() => setView("traceverdict")}>TraceVerdict</button>
+        <button type="button" aria-pressed={view === "diff"} onClick={() => setView("diff")}>Simple diff</button>
+      </div>
+      <p className="metadata result-provenance">
+        {source === "saved" ? `Saved review · M2 capture ${captureDate}` : "Fresh review"} · {result.provider.model} · {seconds} s
+      </p>
+      {view === "traceverdict" ? (
+        <ul className="review-list" aria-label="TraceVerdict findings">
+          {focusFirst(result.findings).map((finding) => <FindingRow key={finding.itemId} finding={finding} />)}
+        </ul>
+      ) : (
+        <ul className="review-list" aria-label="Simple diff changes">
+          {focusFirst(result.baseline.changes).map((change) => <ChangeRow key={change.itemId} change={change} ids={result.baseline} />)}
+        </ul>
+      )}
+      {result.baseline.changes.length === 0 && <p>No material changes between these answers.</p>}
+    </section>
+  );
+}

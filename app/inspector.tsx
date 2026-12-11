@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { examples } from "../examples";
-import { savedReviews } from "../saved-reviews";
+import { capture, savedReviews } from "../saved-reviews";
 import { reviewLabel } from "./review-label";
+import { ReviewPanel } from "./review-panel";
 
 type ExampleKey = keyof typeof examples;
 type Trace = (typeof examples)[ExampleKey]["trace"];
@@ -146,6 +147,7 @@ export function Inspector({ active }: { active: ExampleKey }) {
           </details>
         </section>
 
+        <ReviewPanel key={active} example={active} saved={saved} captureDate={capture.date} targetId={claim.itemId} />
         <Timeline trace={trace} />
       </main>
     </>

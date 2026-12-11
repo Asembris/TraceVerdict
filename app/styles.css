@@ -101,6 +101,36 @@ figcaption code { margin-left: 0.35rem; }
 .answer-comparison blockquote { margin: 0 0 0.45rem; }
 .metadata { font-size: 0.84rem; color: var(--muted); }
 .metadata span { margin-left: 0.35rem; }
+.review-panel { margin-top: 1.55rem; }
+.review-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+.review-controls button {
+  min-height: 2.5rem;
+  padding: 0.42rem 0.76rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 650 0.9rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.review-controls button[aria-pressed="true"] { background: var(--shade); border-color: var(--accent); color: var(--accent); }
+.review-controls button:hover { border-color: var(--accent); }
+.review-controls .run-review { color: var(--paper); background: var(--accent); border-color: var(--accent); }
+.review-controls button:disabled { opacity: 0.6; cursor: wait; }
+.review-feedback { padding: 0.48rem 0.65rem; border-radius: 0.3rem; background: var(--shade); }
+.review-error { color: #842f20; background: #fceae5; }
+.result-provenance { margin-bottom: 0.5rem; }
+.review-list { padding: 0; margin: 0; list-style: none; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); }
+.review-list li + li { border-top: 1px solid var(--line); }
+.review-row > summary { padding: 0.5rem 0.7rem; }
+.review-row > summary span { margin-left: 0.35rem; }
+.review-row-body { padding: 0.35rem 0.85rem 0.65rem; }
+.review-row-body > .metadata:last-child { margin: 0.5rem 0 0; }
 .source-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
 figure { margin: 0.8rem 0 0; }
 figcaption { margin-bottom: 0.35rem; font-size: 0.86rem; font-weight: 700; }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import kubernetes from "./traces/k35.json" with { type: "json" };
 import berkeley from "./traces/b09.json" with { type: "json" };
+import savedKubernetes from "./traces/reviews/k35.json" with { type: "json" };
 
 function originalRecord(messages: typeof kubernetes, itemId: string) {
   function conclusion(id: string) {
@@ -79,4 +80,63 @@ test("Berkeley is one click away and shows the earlier uncertainty and Item 24 a
     [102, 103],
     [449, 459],
   ]);
+});
+
+test("saved review and the simple diff are available without a review request", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/review", (route) => { calls++; return route.abort(); });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Saved review", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("list", { name: "TraceVerdict findings" }).getByText("Contradiction")).toBeVisible();
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  const diff = page.getByRole("list", { name: "Simple diff changes" });
+  await diff.locator("summary").filter({ hasText: "KEP-5471" }).click();
+  await expect(diff.getByText("Confirmed, with stable/GA", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "TraceVerdict", exact: true }).click();
+  await expect(page.getByRole("list", { name: "TraceVerdict findings" })).toBeVisible();
+  expect(calls).toBe(0);
+});
+
+test("fresh review failure leaves the saved evidence usable", async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/review", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ example: "kubernetes" });
+    await gate.promise;
+    await route.fulfill({ status: 503, json: { error: { message: "The review service is unavailable." } } });
+  });
+  await page.goto("/");
+  const run = page.getByRole("button", { name: "Run fresh review" });
+  await run.click();
+  await expect(run).toBeDisabled();
+  await expect(page.getByRole("status")).toHaveText("Fresh review running…");
+  await page.getByText("Inspect evidence", { exact: true }).click();
+  await expect(page.getByTestId("evidence-343")).toBeVisible();
+  gate.resolve();
+  await expect(page.getByRole("region", { name: "Compare reviews" }).getByRole("alert"))
+    .toHaveText("Fresh review failed. The review service is unavailable.");
+  await expect(page.getByTestId("evidence-343")).toBeVisible();
+  await expect(run).toBeEnabled();
+});
+
+test("a fresh response can show insufficient evidence and failed verification", async ({ page }) => {
+  const response = {
+    ...savedKubernetes,
+    findings: [
+      { itemId: "KEP-5471", finalMessageId: "M06", status: "unverifiable", issue: "A cited quote could not be verified." },
+      { itemId: "KEP-127", finalMessageId: "M06", status: "verified", verdict: "insufficient_evidence",
+        reason: "The available trace was inconclusive.", evidence: [] },
+    ],
+    alerts: [],
+  };
+  await page.route("**/api/review", (route) => route.fulfill({ json: response }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Run fresh review" }).click();
+  await expect(page.getByRole("status")).toHaveText("Fresh review complete.");
+  const findings = page.getByRole("list", { name: "TraceVerdict findings" });
+  await expect(findings.getByText("Insufficient evidence")).toBeVisible();
+  await findings.getByText("Failed verification").click();
+  await expect(findings.getByText("A cited quote could not be verified.")).toBeVisible();
+  await page.getByRole("button", { name: "Saved review", exact: true }).click();
+  await expect(findings.getByText("Contradiction")).toBeVisible();
 });
