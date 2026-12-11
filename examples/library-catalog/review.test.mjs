@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { adaptTrace, connectReview, verifyQuotes } from "./review.mjs";
 
@@ -73,4 +74,19 @@ test("the client stops on a missing or rejected token and rejects off-origin sha
     assert.equal(body, "[]");
     return Response.json({ error: { code: "authorization_required" } }, { status: 401 });
   } }), /failed before generation \(HTTP 401\)/);
+});
+
+test("the saved deployed receipt preserves the edition evidence and the failed quote check", () => {
+  const receipt = JSON.parse(readFileSync(new URL("receipt.json", import.meta.url), "utf8"));
+  assert.equal(receipt.target, "deployed");
+  const edition = receipt.trace.find(({ message_id }) => message_id === "catalog-edition");
+  const { record } = JSON.parse(edition.content.output);
+  assert.ok(record.isbn_13.includes(receipt.isbn));
+  assert.equal(record.publish_date, "2012");
+  assert.deepEqual(record.publishers, ["Houghton Mifflin Harcourt"]);
+  assert.deepEqual(record.languages, [{ key: "/languages/eng" }]);
+  assert.equal(receipt.review.findings.length, 1);
+  assert.equal(receipt.review.findings[0].status, "unverifiable");
+  assert.deepEqual(receipt.review.alerts, []);
+  assert.equal(verifyQuotes(receipt.trace, receipt.review), receipt.verifiedQuotes);
 });

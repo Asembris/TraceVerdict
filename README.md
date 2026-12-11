@@ -4,6 +4,37 @@ TraceVerdict compares an agent’s final answer with the evidence it had at the 
 
 The [M4 fresh evaluation report](evaluation/m4/report.md) compares the shipped reviewer and simple diff on four new genuine runs. Reproduce the score from the frozen labels and saved API responses with `node evaluation/m4/score.mjs`.
 
+## Integrate an external agent
+
+The standalone library catalog example searches Open Library for ISBN `9780547773742`, makes a provisional finding, and uses a read-only edition lookup before answering again. The agent runs in a separate process and can run against Open Library and OpenAI on its own with `node examples/library-catalog/agent.mjs`. It has no TraceVerdict dependency.
+
+Use PowerShell and Node.js 24.11 or later. The example uses Node's built-ins and needs no npm install. Set these variables in your local process environment for the live command.
+
+| Variable | Value |
+| --- | --- |
+| `OPENAI_API_KEY` | Your key with access to `gpt-5.4-mini-2026-03-17`, used by the local catalog agent |
+| `TRACEVERDICT_URL` | The review server's HTTPS origin, or a loopback HTTP origin for your own local server |
+| `REVIEW_API_TOKEN` | The custom-trace bearer token issued by the review server operator |
+| `TRACEVERDICT_PREVIEW_URL` | The operator-provided private share link for the same origin, required for a share-protected Vercel Preview |
+
+From the repository root, run the agent and submit its chronological raw trace to the authorized endpoint. The command checks authorization before starting the agent and prints a JSON receipt on success. The raw-trace request leaves the three public demo attempts untouched.
+
+```powershell
+node examples/library-catalog/review.mjs
+```
+
+To inspect the saved run and recheck every returned citation against the trace, use this command. It works without credentials or network access.
+
+```powershell
+node examples/library-catalog/review.mjs --offline
+```
+
+The [deployed receipt](examples/library-catalog/receipt.json) captures the original messages, tool I/O and API response. The search reported a 1968 first publication for the work. Tool message `catalog-edition` recorded the ISBN on the 2012 Houghton Mifflin Harcourt edition with language code `eng`. The agent used that record in its final answer. [Open Library search](https://openlibrary.org/search.json?q=isbn%3A9780547773742&fields=key%2Ctitle%2Cauthor_name%2Cfirst_publish_year&limit=3) · [Edition record](https://openlibrary.org/books/OL26214273M.json)
+
+On December 11, 2026, the baseline found one changed item. The deployed GPT-6.2 Astra review marked it `unverifiable` with “Quote does not occur in message catalog-edition.” The API returned zero quotes and zero alerts. The agent took 9.585 s and the review HTTP request took 8.534 s. Estimated model spend was **$0.032724** based on the receipt's reported usage. [Mini pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
+
+To adapt your own agent, preserve its ordered visible messages and stable IDs, including tool requests and results with public source URLs. Map your capture into `{ message_id, role, content }` as [the adapter](examples/library-catalog/review.mjs) does. Keep the same `item_id` for the same subject in the provisional and final `findings` arrays. Send the resulting array to the authorized endpoint using the format below.
+
 ## Run locally
 
 Use Node.js 24 and npm.
