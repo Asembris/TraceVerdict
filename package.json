@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "test": "node --test trace.test.ts",
+    "test": "node --test",
     "test:browser": "playwright test",
     "build": "next build",
     "start": "next start"
