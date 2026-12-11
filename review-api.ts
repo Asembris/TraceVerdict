@@ -1,5 +1,6 @@
 import { InvalidReview, verdicts, verifyReview } from "./review-findings.ts";
 import { InvalidTrace, isRecord, readReviewTrace } from "./review-trace.ts";
+import type { ReviewResult } from "./review-result.ts";
 
 const model = "gpt-6.2-astra";
 const maxRequestBytes = 192 * 1024;
@@ -183,7 +184,7 @@ export async function handleReview(
       findings,
       alerts,
       provider: { model: result.model, latencyMs: Math.round(performance.now() - started), usage: result.usage },
-    });
+    } satisfies ReviewResult);
   } catch (error) {
     if (signal.aborted) return timeout();
     const message = error instanceof ProviderFailure || error instanceof InvalidReview
