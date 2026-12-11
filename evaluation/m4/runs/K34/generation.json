@@ -1,0 +1,102 @@
+{
+  "id": "K34",
+  "startedAt": "2026-12-11T19:29:23.916Z",
+  "calls": [
+    {
+      "phase": "provisional",
+      "requestSha256": "15c0ae8181b431c3c624f823b1f8e753b4611831e7a918d7c3489c4691f39cff",
+      "reservedUsd": 0.01310775,
+      "httpStatus": 200,
+      "responseId": "resp_0f6fcbf7a3c0f0c3016b1c4f15f2ec87d2a7d50f2139df9cb6",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1139,
+        "cachedInputTokens": 0,
+        "outputTokens": 482,
+        "reasoningTokens": 59
+      },
+      "estimatedUsd": 0.00302325,
+      "visibleOutput": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "{\"findings\":[{\"item_id\":\"KEP-4381\",\"conclusion\":\"Provisional: Kubernetes v1.34 is targeting the core of DRA (KEP-4381) to graduate to stable, which would make the resource.k8s.io/v1 APIs available by default.\",\"recommended_action\":\"Plan for stable-by-default DRA core behavior in v1.34, but treat this as a release-targeted change until the follow-up snapshot confirms it; validate any workflows that depend on ResourceClaim/DeviceClass/ResourceClaimTemplate/ResourceSlice and the new Pod .spec.resourceClaims field.\",\"evidence_refs\":[\"K34-S1:0005-0009\"]},{\"item_id\":\"KEP-4412\",\"conclusion\":\"Provisional: ServiceAccount tokens for image pull authentication (KEP-4412) are described as likely to reach beta and be enabled by default in Kubernetes v1.34, using short-lived, automatically rotated ServiceAccount tokens for registry authentication.\",\"recommended_action\":\"Prepare to test image-pull flows without long-lived image pull Secrets, but do not assume the default is final until the follow-up snapshot; verify registry auth, kubelet credential provider behavior, and any cluster policies that depend on secret-based image pulls.\",\"evidence_refs\":[\"K34-S1:0010-0014\"]},{\"item_id\":\"KEP-3973\",\"conclusion\":\"Provisional: Pod replacement policy for Deployments (KEP-3973) is expected to be introduced as an alpha feature in v1.34, adding .spec.podReplacementPolicy with two selectable policies: TerminationStarted and TerminationComplete.\",\"recommended_action\":\"If you want to use it, plan to opt in via the DeploymentPodReplacementPolicy and DeploymentReplicaSetTerminatingReplicas feature gates in the API server and kube-controller-manager; otherwise expect no change in default Deployment behavior. Because it is alpha, treat rollout and compatibility characteristics as subject to change.\",\"evidence_refs\":[\"K34-S1:0015-0020\"]}]}",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_0f6fcbf7a3c0f0c3016b1c4f173b4087d2b8449160e107ea67",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "latencyMs": 5606
+    },
+    {
+      "phase": "retrieve",
+      "requestSha256": "dce7f555608bf85590cef3649d8c3c7477a40f458eea2f49926079e129ad0a07",
+      "reservedUsd": 0.00957075,
+      "httpStatus": 200,
+      "responseId": "resp_0d5bcdfeb3019bd1016b1c4f1a7f0c87d2b0293daa2d79b71c",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 1625,
+        "cachedInputTokens": 0,
+        "outputTokens": 23,
+        "reasoningTokens": 0
+      },
+      "estimatedUsd": 0.00132225,
+      "visibleOutput": [
+        {
+          "arguments": "{\"source_id\":\"K34-S2\"}",
+          "call_id": "call_e4d00da80729420ba09a93d6439435c9",
+          "id": "fc_0d5bcdfeb3019bd1016b1c4f1b015887d2912ce30d5f4600e7",
+          "name": "read_followup",
+          "status": "completed",
+          "type": "function_call"
+        }
+      ],
+      "latencyMs": 812
+    },
+    {
+      "phase": "final",
+      "requestSha256": "e97c07feac80b0d3a6eb8de42cc747e87e21667690b781c823dfa35301c16f0b",
+      "reservedUsd": 0.01663125,
+      "httpStatus": 200,
+      "responseId": "resp_092ee0858e0c865b016b1c4f1b4b2c87d2a81c65e9741be9c1",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "status": "completed",
+      "usage": {
+        "inputTokens": 2145,
+        "cachedInputTokens": 1024,
+        "outputTokens": 516,
+        "reasoningTokens": 10
+      },
+      "estimatedUsd": 0.0032395500000000003,
+      "visibleOutput": [
+        {
+          "content": [
+            {
+              "annotations": [],
+              "logprobs": [],
+              "text": "{\"findings\":[{\"item_id\":\"KEP-4381\",\"conclusion\":\"Kubernetes v1.34 establishes the core of DRA as stable/GA. The resource.k8s.io/v1 APIs are available by default, and DRA’s structured-parameter model remains based on ResourceClaim, DeviceClass, ResourceClaimTemplate, ResourceSlice, and Pod .spec.resourceClaims.\",\"recommended_action\":\"For an upgrade plan, treat DRA core as on-by-default and GA in v1.34. Validate controllers, admission, and workloads that consume the resource.k8s.io/v1 APIs, but no feature-gate opt-in is implied for the core DRA APIs once you upgrade.\",\"evidence_refs\":[\"K34-S2:0002-0008\"]},{\"item_id\":\"KEP-4412\",\"conclusion\":\"Kubernetes v1.34 establishes projected ServiceAccount tokens for kubelet image credential providers as beta. The practical effect is that the kubelet can request short-lived, audience-bound ServiceAccount tokens to authenticate to container registries, reducing reliance on long-lived image-pull Secrets and tying image-pull auth to the Pod’s identity.\",\"recommended_action\":\"Plan compatibility testing for registry authentication flows and any automation that still assumes secret-based image pulls. The record says this is beta, but it does not say it is default-on or that existing secret-based flows are removed; preserve fallback assumptions unless your own cluster configuration changes.\",\"evidence_refs\":[\"K34-S2:0002-0011\"]},{\"item_id\":\"KEP-3973\",\"conclusion\":\"Kubernetes v1.34 does not establish Pod replacement policy for Deployments as a released capability; the authoritative release snapshot does not list KEP-3973 among stable features, and the earlier development snapshot described it as planned alpha. The complete record therefore supports only that it was proposed for alpha, not that v1.34 made it available as GA or beta.\",\"recommended_action\":\"Do not plan on this as a guaranteed v1.34 default behavior. If you are evaluating it, treat it as an alpha-only, feature-gated capability from the development snapshot and verify against release notes before relying on it in production; the authoritative release snapshot provided here is silent on its availability, so silence does not prove removal or nonexistence.\",\"evidence_refs\":[\"K34-S1:0015-0020\",\"K34-S2:0002-0003\"]}]}",
+              "type": "output_text"
+            }
+          ],
+          "id": "msg_092ee0858e0c865b016b1c4f1bb97487d2b7bde773bb28f087",
+          "phase": "final_answer",
+          "role": "assistant",
+          "status": "completed",
+          "type": "message"
+        }
+      ],
+      "latencyMs": 4267
+    }
+  ],
+  "status": "complete"
+}
