@@ -2,6 +2,8 @@
 
 TraceVerdict compares an agent’s final answer with the evidence it had at the time. The judge demo opens on two curated examples with their original traces and saved API reviews. The saved path runs without an API key or model call.
 
+The [M4 fresh evaluation report](evaluation/m4/report.md) compares the shipped reviewer and simple diff on four new genuine runs. Reproduce the score from the frozen labels and saved API responses with `node evaluation/m4/score.mjs`.
+
 ## Run locally
 
 Use Node.js 24 and npm.
