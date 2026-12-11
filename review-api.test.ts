@@ -69,6 +69,26 @@ test("the handler sends one bounded tool-free review and returns a verified remo
   assert.deepEqual(body.alerts, []);
 });
 
+test("the provider payload ends with the selected final answer", async () => {
+  const lateTool = { message_id: "late-result", role: "tool", content: "Evidence returned after the answer." };
+  let outgoingBody = "";
+  const response = await handleReview(request([...trace, lateTool]), {
+    apiKey: "test-key",
+    fetchProvider: async (_url, options) => {
+      outgoingBody = String(options?.body);
+      return completion([removal]);
+    },
+  });
+
+  assert.equal(response.status, 200);
+  const payload = JSON.parse(JSON.parse(outgoingBody).input);
+  assert.equal(payload.baseline.finalMessageId, "final");
+  assert.deepEqual(payload.trace.map(({ message_id }: { message_id: string }) => message_id), [
+    "draft", "record", "final",
+  ]);
+  assert.deepEqual(payload.trace.at(-1), trace.at(-1));
+});
+
 test("a reported disappearance of a surviving item and an invalid quote are surfaced", async () => {
   const surviving = [...trace.slice(0, 2), {
     message_id: "final", role: "assistant", content: { findings: [{ item_id: "A", conclusion: "Stable." }] },

@@ -152,6 +152,7 @@ export async function handleReview(
     return errorResponse(503, "provider_unconfigured", "Set OPENAI_API_KEY on the server to enable reviews.");
   }
   try {
+    const finalIndex = trace.messages.findIndex((message) => message.message_id === trace.baseline.finalMessageId);
     const started = performance.now();
     const response = await fetchProvider("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -164,7 +165,10 @@ export async function handleReview(
         store: false,
         max_output_tokens: maxOutputTokens,
         instructions,
-        input: JSON.stringify({ trace: trace.messages, baseline: trace.baseline }),
+        input: JSON.stringify({
+          trace: trace.messages.slice(0, finalIndex + 1),
+          baseline: trace.baseline,
+        }),
         text: { format },
       }),
     });
