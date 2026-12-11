@@ -58,6 +58,8 @@ test("Kubernetes opens on the stable/GA claim and shows the Alpha release eviden
   await expect(page.getByRole("heading", { name: "Contradiction", exact: true })).toBeVisible();
   await expect(page.getByTestId("agent-statement")).toHaveText("Confirmed, with stable/GA status.");
   await expect(page.getByTestId("logged-statement")).toHaveText("New features in Alpha");
+  await expect(page.locator(".motion-toggle")).toBeHidden();
+  expect(await page.locator(".landscape").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   const timelineIds = await page.locator("[data-message-id]").evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute("data-message-id")),
   );
@@ -70,8 +72,26 @@ test("Kubernetes opens on the stable/GA claim and shows the Alpha release eviden
   expect(await page.evaluate(() => sessionStorage.getItem("traceverdict:intro"))).toBeNull();
 });
 
-test.describe("Kubernetes opening", () => {
+test.describe("Mobile motion", () => {
   test.use({ reducedMotion: "no-preference", viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("landscape motion can be paused across cases and follows reduced motion", async ({ page }) => {
+    await page.goto("/berkeley");
+    const scene = page.locator(".landscape");
+    const states = () => scene.evaluate((el) =>
+      [...new Set(el.getAnimations({ subtree: true }).map((animation) => animation.playState))],
+    );
+    await expect.poll(states).toEqual(["running"]);
+    await page.getByRole("button", { name: "Pause landscape animation" }).tap();
+    await expect.poll(states).toEqual(["paused"]);
+    await page.getByRole("link", { name: "Kubernetes" }).tap();
+    await page.getByRole("button", { name: "Skip intro" }).tap();
+    await expect.poll(states).toEqual(["paused"]);
+    await page.getByRole("button", { name: "Resume landscape animation" }).tap();
+    await expect.poll(states).toEqual(["running"]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(states).toEqual([]);
+  });
 
   test("the mobile intro lands on the saved contradiction with evidence one tap away", async ({ page }) => {
     let calls = 0;

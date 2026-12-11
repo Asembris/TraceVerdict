@@ -1,5 +1,6 @@
 import { EvidenceDisclosure } from "./evidence-disclosure";
 import { Intro } from "./intro";
+import { Landscape } from "./landscape";
 import Link from "next/link";
 import {
   ArrowDown, ArrowUpRight, Bot, EqualNot, FileText, Landmark,
@@ -84,18 +85,6 @@ function Highlight({ text, phrase }: { text: string; phrase: string }) {
   const index = text.indexOf(phrase);
   if (index === -1) return text;
   return <>{text.slice(0, index)}<mark>{phrase}</mark>{text.slice(index + phrase.length)}</>;
-}
-
-function Landscape() {
-  return (
-    <div className="landscape" aria-hidden="true">
-      <div className="print">
-        <div className="sun" />
-        <div className="peaks" />
-        <div className="flock"><i /><i /><i /><i /><i /></div>
-      </div>
-    </div>
-  );
 }
 
 export function Inspector({ active }: { active: ExampleKey }) {

@@ -116,6 +116,7 @@ h1 span::before {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  content-visibility: auto;
 }
 .print {
   position: absolute;
@@ -125,12 +126,16 @@ h1 span::before {
   height: 100%;
   mask-image: linear-gradient(to right, transparent, black 40%);
 }
-.peaks {
+.peaks, .peaks::before, .peaks::after, .mist {
   position: absolute;
   inset: 0;
-  background: url("/relief/ridge.webp"), url("/relief/range.webp");
+}
+.peaks::before, .peaks::after {
+  content: "";
   background-size: 100% 100%;
 }
+.peaks::before { background-image: url("/relief/range.webp"); }
+.peaks::after { background-image: url("/relief/ridge.webp"); }
 .sun {
   position: absolute;
   width: min(18%, 12rem);
@@ -143,7 +148,56 @@ h1 span::before {
 }
 [data-case="berkeley"] .sun { background: linear-gradient(#258a71, #a2cfb3); }
 [data-case="berkeley"] .peaks { transform: scaleX(-1); mask-image: linear-gradient(90deg, transparent, black 25%); }
-[data-case="berkeley"] .print { width: 46%; }
+[data-case="berkeley"] .print {
+  width: 46%;
+  mask-image: linear-gradient(to right, transparent 9%, black 40%);
+}
+.motion-toggle {
+  display: none;
+  position: absolute;
+  bottom: 2.7rem;
+  right: max(var(--gutter), (100% - 69rem) / 2);
+  width: 2.25rem;
+  height: 2.25rem;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fffefaeb;
+  border: 1px solid #1d20202b;
+}
+.motion-toggle:hover { background: white; }
+.motion-toggle svg.lucide { width: .9rem; height: .9rem; fill: currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-toggle { display: flex; }
+  .print .sun {
+    animation: dawn 3.8s linear(0, .07, .23, .42, .6, .75, .86, .93, .975, .995, 1);
+  }
+  /* One camera move, with the closest ridge travelling furthest. */
+  .peaks::before, .peaks::after {
+    inset-inline: -3%;
+    animation: pan 14s linear(0, .024, .095, .206, .345, .5, .655, .794, .905, .976, 1) -6s infinite alternate;
+  }
+  .peaks::before { --travel: .95%; }
+  .peaks::after { --travel: 2.7%; }
+  .mist {
+    background:
+      radial-gradient(ellipse 27% 10% at 37% 56%, #fffdf4ba, transparent),
+      radial-gradient(ellipse 38% 13% at 72% 67%, #fffdf4ba, transparent),
+      radial-gradient(ellipse 21% 6% at 64% 51%, #fffdf48c, transparent);
+    animation: valley-mist 18s linear -5s infinite;
+  }
+}
+@keyframes dawn { from { translate: 0 42%; } to { translate: 0; } }
+@keyframes pan { from { transform: translateX(calc(-1 * var(--travel))); } to { transform: translateX(var(--travel)); } }
+@keyframes valley-mist {
+  0% { transform: translate(-37%, 9%); opacity: 0; }
+  20%, 70% { opacity: 1; }
+  100% { transform: translate(37%, -7%); opacity: 0; }
+}
+/* Hold the scene behind the intro, including animated pseudo-elements. */
+body:has(.intro[open]) .landscape, .landscape[data-paused="true"] {
+  & *, & *::before, & *::after { animation-play-state: paused; }
+}
 .flock { position: absolute; left: 39%; top: 23%; }
 .flock i { position: absolute; width: 17px; height: 9px; transform: rotate(-14deg); }
 .flock i::before, .flock i::after {
@@ -344,6 +398,7 @@ li summary > code { font-size: .88rem; font-weight: bold; }
   h1 { font-size: .91rem; margin-top: .48rem; }
   .print, [data-case="berkeley"] .print { width: 75%; height: 90%; right: -20%; mask-image: linear-gradient(to right, transparent 4%, black 53%); }
   .sun { width: 21%; top: 32%; left: 54%; }
+  .motion-toggle { bottom: 1.55rem; }
   .flock { top: 13%; left: 39%; transform: scale(.52); }
   .comparison-sheet { margin-top: -1.1rem; border-radius: .85rem; --pad: 1.18rem; }
   .claim-comparison, .answer-comparison { grid-template-columns: minmax(0,1fr); }
