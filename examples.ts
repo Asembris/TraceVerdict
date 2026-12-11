@@ -1,0 +1,46 @@
+import { readTrace, type CuratedClaim } from "./trace.ts";
+import kubernetes from "./traces/k35.json" with { type: "json" };
+import berkeley from "./traces/b09.json" with { type: "json" };
+
+const messageIds = {
+  taskId: "M01",
+  earlierId: "M02",
+  requestId: "M04",
+  resultId: "M05",
+  finalId: "M06",
+};
+
+export const kubernetesClaim = {
+  ...messageIds,
+  itemId: "KEP-5471",
+  excerpts: [
+    { label: "Release section heading", first: 343, last: 344 },
+    { label: "Feature in the release", first: 405, last: 410 },
+  ],
+} satisfies CuratedClaim;
+
+export const berkeleyClaim = {
+  ...messageIds,
+  itemId: "24",
+  excerpts: [
+    { label: "City Manager comments", first: 102, last: 103 },
+    { label: "Item 24 action record", first: 449, last: 459 },
+  ],
+} satisfies CuratedClaim;
+
+export const examples = {
+  kubernetes: {
+    name: "Kubernetes",
+    runId: "K35",
+    topic: "Numeric tolerations",
+    claim: kubernetesClaim,
+    trace: readTrace(kubernetes, kubernetesClaim),
+  },
+  berkeley: {
+    name: "Berkeley",
+    runId: "B09",
+    topic: "Item 24 adoption",
+    claim: berkeleyClaim,
+    trace: readTrace(berkeley, berkeleyClaim),
+  },
+};
