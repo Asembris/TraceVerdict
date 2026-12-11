@@ -24,7 +24,7 @@ function parseContainer(text: string): unknown {
   }
 }
 
-function decodeContent(value: unknown, depth = 0, unpack = true): Json {
+export function decodeContent(value: unknown, depth = 0, unpack = true): Json {
   if (depth > 20) throw new InvalidTrace("Message content is nested too deeply.");
   if (typeof value === "string" && unpack) {
     const parsed = parseContainer(value);

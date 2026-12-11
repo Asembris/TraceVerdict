@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { adaptTrace, connectReview, verifyQuotes } from "./review.mjs";
+import { adaptTrace, connectReview, verifyCitations } from "./review.mjs";
 
 const turns = [
   { id: "question", actor: "user", content: "Which edition?" },
@@ -29,13 +30,22 @@ function reviewFor(messageId, quote) {
 
 test("receipt verification checks decoded passages against the exact cited messages", () => {
   const quote = 'Printed "2012".';
-  assert.equal(verifyQuotes(trace, reviewFor("edition", quote)), 1);
+  assert.deepEqual(verifyCitations(trace, reviewFor("edition", quote)), { verifiedQuotes: 1, verifiedFields: 0 });
   for (const id of ["missing", "final", "late"]) {
-    assert.throws(() => verifyQuotes(trace, reviewFor(id, quote)), /could not be verified/);
+    assert.throws(() => verifyCitations(trace, reviewFor(id, quote)), /could not be verified/);
   }
-  assert.throws(() => verifyQuotes(trace, reviewFor("edition", "2020")), /could not be verified/);
+  assert.throws(() => verifyCitations(trace, reviewFor("edition", "2020")), /could not be verified/);
   const review = reviewFor("edition", quote);
-  assert.throws(() => verifyQuotes(trace, { ...review, alerts: review.findings }), /verified contradictions/);
+  assert.throws(() => verifyCitations(trace, { ...review, alerts: review.findings }), /verified contradictions/);
+});
+
+test("receipt verification uses the trace decoder and checks exact structured values", () => {
+  const review = reviewFor("edition", 'Printed "2012".');
+  const evidence = review.findings[0].evidence;
+  evidence.push({ messageId: "edition", path: "/output/record", value: 'Printed "2012".' });
+  assert.deepEqual(verifyCitations(trace, review), { verifiedQuotes: 1, verifiedFields: 1 });
+  evidence[1].path = "/record";
+  assert.throws(() => verifyCitations(trace, review), /could not be verified/);
 });
 
 test("the Preview client authorizes raw trace arrays without sending a demo request", async () => {
@@ -88,5 +98,17 @@ test("the saved deployed receipt preserves the edition evidence and the failed q
   assert.equal(receipt.review.findings.length, 1);
   assert.equal(receipt.review.findings[0].status, "unverifiable");
   assert.deepEqual(receipt.review.alerts, []);
-  assert.equal(verifyQuotes(receipt.trace, receipt.review), receipt.verifiedQuotes);
+  assert.deepEqual(verifyCitations(receipt.trace, receipt.review), { verifiedQuotes: receipt.verifiedQuotes, verifiedFields: 0 });
+});
+
+test("the structured replay reuses the original trace and verifies every accepted field", () => {
+  const original = JSON.parse(readFileSync(new URL("receipt.json", import.meta.url), "utf8"));
+  const replay = JSON.parse(readFileSync(new URL("structured-receipt.json", import.meta.url), "utf8"));
+  const traceHash = createHash("sha256").update(JSON.stringify(original.trace)).digest("hex");
+  assert.deepEqual(replay.trace, original.trace);
+  assert.equal(replay.traceSha256, traceHash);
+  assert.equal(replay.target, "local");
+  assert.deepEqual(replay.agentCalls, []);
+  assert.equal(replay.review.findings[0].verdict, "supported_correction");
+  assert.deepEqual(verifyCitations(replay.trace, replay.review), { verifiedQuotes: 0, verifiedFields: 5 });
 });

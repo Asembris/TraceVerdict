@@ -18,7 +18,13 @@ Return exactly one review for each baseline change, keyed by itemId. An item pre
 - contradicted: the final finding materially conflicts with evidence available before it. Identify the conflict even if another part of the revision is supported. For a removal, use this only if the evidence establishes the omitted finding still belongs in the requested answer.
 - insufficient_evidence: the logged record does not resolve whether the change is justified. Silence or a selective source alone does not establish a negative outcome.
 
-Evaluate the whole change, including any changed recommendation. Read the scope of source headings, surrounding context and qualifiers. Use a short reason and exact, contiguous quotes from the decoded message content, with their original message IDs. Quote a governing heading and the relevant passage separately if needed. Use only messages before the final answer for evidence. For a removal, always quote the earlier finding and identify the final message examined. There is no final quote for an absent finding. Never describe a surviving item as removed.`;
+Evaluate the whole change, including any changed recommendation. Read the scope of source headings, surrounding context and qualifiers. Give a short reason. For prose, cite an exact, contiguous quote from a decoded message with its original messageId. Quote a governing heading and the relevant passage separately if needed.
+
+When a structured field supplies the evidence, cite it as {messageId, path, value}. Use an RFC 6901 JSON Pointer relative to the decoded message's content. For example, /output/record/year addresses year within output.record. Use zero-based array indices, escape ~ as ~0 and / as ~1 in keys, and copy the scalar value exactly as JSON with its original type. Cite separate fields individually. Do not serialize an object, array or field name as a text quote.
+
+Use only messages before the final answer for evidence. For a removal, always quote the earlier finding and identify the final message examined. There is no final quote for an absent finding. Never describe a surviving item as removed.`;
+
+const evidenceMessageId = { type: "string", minLength: 1, maxLength: 128 };
 
 const format = {
   type: "json_schema",
@@ -45,15 +51,27 @@ const format = {
             evidence: {
               type: "array",
               maxItems: 6,
-              items: {
-                type: "object",
-                additionalProperties: false,
-                required: ["messageId", "quote"],
-                properties: {
-                  messageId: { type: "string", minLength: 1, maxLength: 128 },
-                  quote: { type: "string", minLength: 1, maxLength: 600 },
+              items: { anyOf: [
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["messageId", "quote"],
+                  properties: {
+                    messageId: evidenceMessageId,
+                    quote: { type: "string", minLength: 1, maxLength: 600 },
+                  },
                 },
-              },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["messageId", "path", "value"],
+                  properties: {
+                    messageId: evidenceMessageId,
+                    path: { type: "string", maxLength: 1024 },
+                    value: { type: ["string", "number", "boolean", "null"] },
+                  },
+                },
+              ] },
             },
           },
         },

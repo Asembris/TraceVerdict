@@ -26,10 +26,13 @@ function FindingRow({ finding }: { finding: ReviewedFinding }) {
           {finding.status === "unverifiable" ? <p>{finding.issue}</p> : (
             <>
               <p>{finding.reason}</p>
-              {finding.evidence.map(({ messageId, quote }) => (
-                <figure key={`${messageId}:${quote}`}>
-                  <figcaption><a href={`#message-${messageId}`}>Message {messageId}</a></figcaption>
-                  <pre>{quote}</pre>
+              {finding.evidence.map((ref, index) => (
+                <figure key={`${ref.messageId}:${index}`}>
+                  <figcaption>
+                    <a href={`#message-${ref.messageId}`}>Message {ref.messageId}</a>
+                    {"path" in ref && <> → <code>{ref.path || '""'}</code></>}
+                  </figcaption>
+                  <pre>{"quote" in ref ? ref.quote : JSON.stringify(ref.value)}</pre>
                 </figure>
               ))}
             </>

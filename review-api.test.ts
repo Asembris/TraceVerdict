@@ -58,6 +58,10 @@ test("the handler sends one bounded tool-free review and returns a verified remo
     assert.equal(body.store, false);
     assert.equal(body.tools, undefined);
     assert.equal(body.max_output_tokens, 8000);
+    const citationFormats = body.text.format.schema.properties.findings.items.properties.evidence.items.anyOf;
+    assert.deepEqual(citationFormats.map(({ required }: { required: string[] }) => required), [
+      ["messageId", "quote"], ["messageId", "path", "value"],
+    ]);
     const payload = JSON.parse(body.input);
     assert.equal(payload.trace[1].role, "tool");
     assert.equal(payload.trace[1].content.output.text, 'It says "Alpha".');

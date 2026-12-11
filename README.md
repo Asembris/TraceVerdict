@@ -33,6 +33,12 @@ The [deployed receipt](examples/library-catalog/receipt.json) captures the origi
 
 On December 11, 2026, the baseline found one changed item. The deployed GPT-6.2 Astra review marked it `unverifiable` with “Quote does not occur in message catalog-edition.” The API returned zero quotes and zero alerts. The agent took 9.585 s and the review HTTP request took 8.534 s. Estimated model spend was **$0.032724** based on the receipt's reported usage. [Mini pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
 
+The [structured-evidence replay](examples/library-catalog/structured-receipt.json) submitted the same trace once to the local production build. Vercel blocked the Preview build because the existing project was paused. GPT-6.2 Astra returned a verified `supported_correction` with five field citations and zero alerts. In `catalog-edition`, these included `/output/record/publish_date` → `"2012"` and `/output/record/languages/0/key` → `"/languages/eng"`. The review took 7.264 s over HTTP and cost an estimated $0.029024. The original response omitted the rejected quote, so its precise mismatch is unknown. [Astra pricing](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
+
+```powershell
+node examples/library-catalog/review.mjs --offline examples/library-catalog/structured-receipt.json
+```
+
 To adapt your own agent, preserve its ordered visible messages and stable IDs, including tool requests and results with public source URLs. Map your capture into `{ message_id, role, content }` as [the adapter](examples/library-catalog/review.mjs) does. Keep the same `item_id` for the same subject in the provisional and final `findings` arrays. Send the resulting array to the authorized endpoint using the format below.
 
 ## Run locally
@@ -81,13 +87,15 @@ The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"exa
 
 **Input.** POST a JSON array of 2–128 messages in chronological order, with a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant`, or `tool`), and `content` (a string, object, or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. Use stable, unique item IDs within each answer. The recommendation can be omitted and the findings array may be empty. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
 
-**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. It ignores simple Markdown and whitespace differences and edits to citation fields. `findings` contains the review for each change. A verified result includes a verdict, a short reason, and exact quotes with message IDs.
+**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. It ignores simple Markdown and whitespace differences and edits to citation fields. `findings` contains the review for each change. A verified result includes a verdict, a short reason, and evidence. Each citation is an exact text quote `{ messageId, quote }` or an exact scalar field `{ messageId, path, value }`.
+
+A field citation's [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) starts at the decoded message's `content`. For example, `{"messageId":"catalog-edition","path":"/output/record/publish_date","value":"2012"}` matches the string `"2012"`. Array indices start at zero. In object keys, write `~0` for `~` and `~1` for `/`. The server requires the cited field to exist and its JSON type and value to match exactly.
 
 - `supported_correction` means intervening evidence justifies the change.
 - `contradicted` means the final claim conflicts with logged evidence.
 - `insufficient_evidence` means the record does not resolve whether the change was justified.
 
-A removal cites the earlier finding and identifies the final message examined. `alerts` contains only verified contradictions. An `unverifiable` result has an issue instead of a verdict. The server checks quote text and message order. The assessment of what the evidence means comes from the reviewer. `provider` includes model, latency and token usage.
+A removal quotes the earlier finding and identifies the final message examined. `alerts` contains only verified contradictions. An `unverifiable` result has an issue instead of a verdict. The server verifies citations against messages before the final answer. The assessment of what the evidence means comes from the reviewer. `provider` includes model, latency and token usage.
 
 The endpoint limits request bodies to 192 KiB, model output to 8,000 tokens, and the request to 120 seconds. Invalid input and provider failures return a non-2xx status and an `error` object with a code and message.
 
