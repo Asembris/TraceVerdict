@@ -3,6 +3,8 @@ import kubernetes from "./traces/k35.json" with { type: "json" };
 import berkeley from "./traces/b09.json" with { type: "json" };
 import savedKubernetes from "./traces/reviews/k35.json" with { type: "json" };
 
+test.use({ reducedMotion: "reduce", launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
+
 function originalRecord(messages: typeof kubernetes, itemId: string) {
   function conclusion(id: string) {
     const content = messages.find((message) => message.message_id === id)?.content;
@@ -65,6 +67,47 @@ test("Kubernetes opens on the stable/GA claim and shows the Alpha release eviden
     [343, 344],
     [405, 410],
   ]);
+  expect(await page.evaluate(() => sessionStorage.getItem("traceverdict:intro"))).toBeNull();
+});
+
+test.describe("Kubernetes opening", () => {
+  test.use({ reducedMotion: "no-preference", viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the mobile intro lands on the saved contradiction with evidence one tap away", async ({ page }) => {
+    let calls = 0;
+    await page.route("**/api/review", (route) => { calls++; return route.abort(); });
+    await page.goto("/");
+    const intro = page.getByRole("dialog", { name: /stable\/GA.*Alpha/ });
+    await expect(intro).toBeVisible();
+    await expect(intro).toHaveAttribute("data-ready", "true");
+    await expect(intro).toBeHidden({ timeout: 6000 });
+    await expect(page.getByTestId("agent-statement")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("logged-statement")).toBeInViewport({ ratio: 1 });
+    const inspect = page.getByText("Inspect evidence", { exact: true });
+    await expect(inspect).toBeInViewport({ ratio: 1 });
+    await inspect.tap();
+    await expect(page.getByTestId("evidence-343")).toBeInViewport();
+    expect(calls).toBe(0);
+  });
+
+  test("skipping works immediately and prevents a replay in the same tab", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Skip intro" }).tap();
+    await expect(page.locator("dialog")).toBeHidden({ timeout: 1000 });
+    await page.reload();
+    await page.getByText("Inspect evidence", { exact: true }).tap({ timeout: 2500 });
+    await expect(page.getByTestId("evidence-343")).toBeVisible();
+  });
+
+  test("WebGL unavailable leaves the verdict directly usable", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { value: () => null });
+    });
+    await page.goto("/");
+    await page.getByText("Inspect evidence", { exact: true }).tap();
+    await expect(page.getByTestId("evidence-343")).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem("traceverdict:intro"))).toBeNull();
+  });
 });
 
 test("Berkeley is one click away and shows the earlier uncertainty and Item 24 action", async ({ page }) => {

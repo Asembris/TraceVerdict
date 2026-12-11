@@ -1,4 +1,5 @@
 import { EvidenceDisclosure } from "./evidence-disclosure";
+import { Intro } from "./intro";
 import Link from "next/link";
 import {
   ArrowDown, ArrowUpRight, Bot, EqualNot, FileText, Landmark,
@@ -106,11 +107,16 @@ export function Inspector({ active }: { active: ExampleKey }) {
   const agentStatement = final.conclusion.match(/^.*?\.(?=\s|$)/)?.[0] ?? final.conclusion;
   const loggedStatement = evidence.source.lines[headlineLine - 1].replace(/^\d+ /, "");
   const kubernetes = active === "kubernetes";
+  const claimPhrase = kubernetes ? "stable/GA" : "Not adopted";
+  const sourcePhrase = kubernetes ? "Alpha" : "Item 24 removed";
   const reason = finding?.status === "verified" ? finding.reason : finding?.issue;
   const summary = reason?.match(/^.*?\.(?=\s|$)/)?.[0] ?? reason;
 
   return (
     <>
+      {kubernetes && agentStatement.includes(claimPhrase) && loggedStatement.includes(sourcePhrase) && (
+        <Intro claim={claimPhrase} source={sourcePhrase} claimId={final.id} sourceId={evidence.id} item={itemLabel} />
+      )}
       <header className="topbar">
         <div className="frame topbar-inner">
           <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true" />TraceVerdict</Link>
@@ -136,12 +142,12 @@ export function Inspector({ active }: { active: ExampleKey }) {
             <div className="claim-comparison">
               <figure>
                 <figcaption><Bot />Agent’s final answer <code>{final.id}</code></figcaption>
-                <blockquote data-testid="agent-statement"><Highlight text={agentStatement} phrase={kubernetes ? "stable/GA" : "Not adopted"} /></blockquote>
+                <blockquote data-testid="agent-statement"><Highlight text={agentStatement} phrase={claimPhrase} /></blockquote>
               </figure>
               <span className="relation" aria-hidden="true">{kubernetes ? <EqualNot /> : <Check />}</span>
               <figure>
                 <figcaption><FileText />Logged source <code>{evidence.id}</code></figcaption>
-                <blockquote data-testid="logged-statement"><Highlight text={loggedStatement} phrase={kubernetes ? "Alpha" : "Item 24 removed"} /></blockquote>
+                <blockquote data-testid="logged-statement"><Highlight text={loggedStatement} phrase={sourcePhrase} /></blockquote>
               </figure>
             </div>
             <div className="decision-row">
