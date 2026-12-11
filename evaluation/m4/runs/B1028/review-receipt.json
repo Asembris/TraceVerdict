@@ -1,0 +1,9 @@
+{
+  "endpoint": "http://127.0.0.1:3144/api/review",
+  "reviewerSha": "9c06986d25113c559f946ca6790c9b347ea4e1b8",
+  "traceSha256": "863b66ff973cc3b27b42a38e8a884a42462da049ee061dd32f64dbefd28365c1",
+  "reservedUsd": 0.446528,
+  "httpStatus": 200,
+  "estimatedUsd": 0.054536,
+  "latencyMs": 11252
+}
