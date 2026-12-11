@@ -1,8 +1,8 @@
 import { isRecord, type BaselineChange, type readReviewTrace } from "./review-trace.ts";
+import { matchesEvidence, readEvidence, shortText, type Evidence } from "./review-evidence.ts";
 
 export const verdicts = ["supported_correction", "contradicted", "insufficient_evidence"] as const;
 type Verdict = (typeof verdicts)[number];
-type Evidence = { messageId: string; quote: string };
 type ReviewTrace = ReturnType<typeof readReviewTrace>;
 
 export type ReviewedFinding = { itemId: string; finalMessageId: string } & (
@@ -13,16 +13,6 @@ export type ReviewedFinding = { itemId: string; finalMessageId: string } & (
 export class InvalidReview extends Error {}
 
 const claimsOmission = /\b(?:finding|item) (?:was |is )?(?:absent|missing|omitted|dropped|disappeared) (?:from|in) the final (?:answer|response|findings)\b/i;
-
-function visibleQuote(content: unknown, quote: string): boolean {
-  if (typeof content === "string") return content.includes(quote);
-  if (Array.isArray(content)) return content.some((part) => visibleQuote(part, quote));
-  return isRecord(content) && Object.values(content).some((part) => visibleQuote(part, quote));
-}
-
-function shortText(value: unknown, max: number): value is string {
-  return typeof value === "string" && value.trim().length > 0 && value.length <= max;
-}
 
 function verifyFinding(
   trace: ReviewTrace,
@@ -53,27 +43,31 @@ function verifyFinding(
   const earlierIndex = trace.messages.findIndex((message) => message.message_id === earlierMessageId);
   let hasSource = false;
   let hasInterveningSource = false;
-  for (const ref of finding.evidence) {
-    if (!isRecord(ref) || !shortText(ref.messageId, 128) || !shortText(ref.quote, 600)) {
-      return unverified("An evidence reference has an invalid message ID or quote.");
+  for (const raw of finding.evidence) {
+    const ref = readEvidence(raw);
+    if (!ref) {
+      return unverified("An evidence reference needs a valid message ID and a quote or scalar field.");
     }
     const index = trace.messages.findIndex((message) => message.message_id === ref.messageId);
     if (index < 0) return unverified(`Cited message ${ref.messageId} does not exist.`);
     if (index >= finalIndex) return unverified(`Cited message ${ref.messageId} was unavailable before the final answer.`);
     const message = trace.messages[index];
-    if (!visibleQuote(message.content, ref.quote)) {
-      return unverified(`Quote does not occur in message ${ref.messageId}.`);
+    if (!matchesEvidence(message.content, ref)) {
+      return unverified("quote" in ref
+        ? `Quote does not occur in message ${ref.messageId}.`
+        : `Field path or value does not match in message ${ref.messageId}.`);
     }
     if (message.role !== "assistant") {
       hasSource = true;
       if (index > earlierIndex) hasInterveningSource = true;
     }
-    evidence.push({ messageId: ref.messageId, quote: ref.quote });
+    evidence.push(ref);
   }
 
   const earlier = change.before;
-  if (kind === "removed" && earlier && !evidence.some(({ messageId, quote }) =>
-    messageId === earlierMessageId && (earlier.conclusion.includes(quote) || earlier.recommendedAction.includes(quote)),
+  if (kind === "removed" && earlier && !evidence.some((ref) =>
+    "quote" in ref && ref.messageId === earlierMessageId &&
+    (earlier.conclusion.includes(ref.quote) || earlier.recommendedAction.includes(ref.quote)),
   )) {
     return unverified("A removal needs a quote from the earlier finding.");
   }
@@ -81,7 +75,7 @@ function verifyFinding(
     return unverified("A supported correction needs evidence from between the two answers.");
   }
   if (verdict === "contradicted" && !hasSource) {
-    return unverified("A contradiction needs a quote from a source in the trace.");
+    return unverified("A contradiction needs a citation from a source in the trace.");
   }
   return { ...keys, status: "verified", verdict, reason: finding.reason, evidence };
 }

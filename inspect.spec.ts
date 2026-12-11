@@ -140,3 +140,21 @@ test("a fresh response can show insufficient evidence and failed verification", 
   await page.getByRole("button", { name: "Saved review", exact: true }).click();
   await expect(findings.getByText("Contradiction")).toBeVisible();
 });
+
+test("fresh structured evidence shows its source, JSON Pointer and typed value", async ({ page }) => {
+  const source = originalRecord(kubernetes, "KEP-5471").source;
+  const finding = { itemId: "KEP-5471", finalMessageId: "M06", status: "verified", verdict: "contradicted",
+    reason: "See the published release record.", evidence: [{ messageId: "M05", path: "/output/url", value: source.url }] };
+  await page.route("**/api/review", (route) => route.fulfill({
+    json: { ...savedKubernetes, findings: [finding], alerts: [finding] },
+  }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Run fresh review" }).click();
+  await expect(page.getByRole("status")).toHaveText("Fresh review complete.");
+  const findings = page.getByRole("list", { name: "TraceVerdict findings" });
+  await findings.getByText("Contradiction").click();
+  await expect(findings.getByText("/output/url", { exact: true })).toBeVisible();
+  await expect(findings.locator("pre")).toHaveText(JSON.stringify(source.url));
+  await findings.getByRole("link", { name: "Message M05" }).click();
+  await expect(page).toHaveURL(/#message-M05$/);
+});
