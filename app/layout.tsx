@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/source-serif-4";
 import "./styles.css";
 
 export const metadata: Metadata = {

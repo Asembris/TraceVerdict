@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BookmarkCheck, GitCompareArrows, Layers, RotateCcw, ScanSearch } from "lucide-react";
 import type { DemoExample } from "../review-access";
 import type { ReviewedFinding } from "../review-findings";
 import type { ReviewResult } from "../review-result";
@@ -113,26 +114,30 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
 
   return (
     <section className="review-panel" aria-labelledby="review-heading">
-      <h2 id="review-heading">Compare reviews</h2>
-      <div className="review-controls" role="group" aria-label="Review source">
-        <button type="button" aria-pressed={source === "saved"} onClick={() => setSource("saved")}>Saved review</button>
-        {fresh && (
-          <button type="button" aria-pressed={source === "fresh"} onClick={() => setSource("fresh")}>Latest fresh review</button>
-        )}
-        <button type="button" className="run-review" disabled={state.phase === "pending"} onClick={runFresh}>Run fresh review</button>
+      <div className="review-heading">
+        <h2 id="review-heading"><Layers />Compare reviews</h2>
+        <div className="review-controls review-sources" role="group" aria-label="Review source">
+          <button type="button" aria-pressed={source === "saved"} onClick={() => setSource("saved")}><BookmarkCheck />Saved review</button>
+          {fresh && (
+            <button type="button" aria-pressed={source === "fresh"} onClick={() => setSource("fresh")}>Latest fresh review</button>
+          )}
+          <button type="button" className="run-review" disabled={state.phase === "pending"} onClick={runFresh}><RotateCcw />Run fresh review</button>
+        </div>
       </div>
       <div role="status">
         {state.phase === "pending" && <p className="review-feedback">Fresh review running…</p>}
         {state.phase === "success" && <p className="review-feedback">Fresh review complete.</p>}
       </div>
       {state.phase === "failure" && <p className="review-feedback review-error" role="alert">Fresh review failed. {state.message}</p>}
-      <div className="review-controls" role="group" aria-label="Comparison view">
-        <button type="button" aria-pressed={view === "traceverdict"} onClick={() => setView("traceverdict")}>TraceVerdict</button>
-        <button type="button" aria-pressed={view === "diff"} onClick={() => setView("diff")}>Simple diff</button>
+      <div className="review-toolbar">
+        <div className="review-controls switcher" role="group" aria-label="Comparison view">
+          <button type="button" aria-pressed={view === "traceverdict"} onClick={() => setView("traceverdict")}><ScanSearch />TraceVerdict</button>
+          <button type="button" aria-pressed={view === "diff"} onClick={() => setView("diff")}><GitCompareArrows />Simple diff</button>
+        </div>
+        <p className="metadata result-provenance">
+          {source === "saved" ? `Captured ${captureDate}` : "Fresh review"} · {result.provider.model} · {seconds} s
+        </p>
       </div>
-      <p className="metadata result-provenance">
-        {source === "saved" ? `Saved review · M2 capture ${captureDate}` : "Fresh review"} · {result.provider.model} · {seconds} s
-      </p>
       {view === "traceverdict" ? (
         <ul className="review-list" aria-label="TraceVerdict findings">
           {focusFirst(result.findings).map((finding) => <FindingRow key={finding.itemId} finding={finding} />)}
