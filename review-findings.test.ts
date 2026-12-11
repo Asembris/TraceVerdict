@@ -24,7 +24,7 @@ const revision = {
   evidence: [{ messageId: "tool", quote: followup }],
 };
 
-test("a genuine removal cites the earlier finding and identifies the examined final answer", () => {
+test("a removal cites the earlier finding and identifies the examined final answer", () => {
   const { findings, alerts } = verifyReview(reviewTrace([]), { findings: [{
     ...revision,
     change: "removed",

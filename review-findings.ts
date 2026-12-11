@@ -12,6 +12,8 @@ type ReviewedFinding = { itemId: string; finalMessageId: string } & (
 
 export class InvalidReview extends Error {}
 
+const claimsOmission = /\b(?:finding|item) (?:was |is )?(?:absent|missing|omitted|dropped|disappeared) (?:from|in) the final (?:answer|response|findings)\b/i;
+
 function visibleQuote(content: unknown, quote: string): boolean {
   if (typeof content === "string") return content.includes(quote);
   if (Array.isArray(content)) return content.some((part) => visibleQuote(part, quote));
@@ -34,7 +36,8 @@ function verifyFinding(
 
   const [finding] = output;
   const kind = !change.before ? "added" : !change.after ? "removed" : "revised";
-  if (finding.change === "removed" && change.after) {
+  if (change.after && (finding.change === "removed" ||
+      (typeof finding.reason === "string" && claimsOmission.test(finding.reason)))) {
     return unverified("The finding still exists in the final answer.");
   }
   if (finding.change !== kind || finding.finalMessageId !== finalMessageId) {
