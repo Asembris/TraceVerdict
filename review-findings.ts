@@ -5,7 +5,7 @@ type Verdict = (typeof verdicts)[number];
 type Evidence = { messageId: string; quote: string };
 type ReviewTrace = ReturnType<typeof readReviewTrace>;
 
-type ReviewedFinding = { itemId: string; finalMessageId: string } & (
+export type ReviewedFinding = { itemId: string; finalMessageId: string } & (
   | { status: "verified"; verdict: Verdict; reason: string; evidence: Evidence[] }
   | { status: "unverifiable"; issue: string }
 );

@@ -35,7 +35,7 @@ a { color: var(--accent); text-underline-offset: 0.18em; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-.case-heading { padding: 2.25rem 0 1.75rem; }
+.case-heading { padding: 1.7rem 0 1.2rem; }
 .case-heading .metadata { margin: 0 0 0.4rem; }
 h1, h2 { line-height: 1.25; }
 h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -0.045em; }
@@ -45,54 +45,92 @@ p { margin-block: 0 0.8rem; }
 code, pre { font-family: ui-monospace, Consolas, monospace; }
 code { color: var(--muted); font-size: 0.8rem; font-weight: 500; }
 
-.case-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr);
-  align-items: start;
-  gap: 2rem;
-  padding-bottom: 3rem;
-}
-.task { margin-bottom: 1.55rem; }
-.section-heading { display: flex; align-items: baseline; gap: 0.7rem; }
-.task blockquote { margin: 0; color: var(--muted); }
+.frame:where(main) { padding-bottom: 3rem; }
 blockquote, .verbatim { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 summary { cursor: pointer; }
 summary:hover { color: var(--accent); }
 summary code { margin-left: 0.45rem; }
-.claim, .timeline ol {
+.judgment, .timeline ol {
   margin: 0;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   background: var(--paper);
 }
-.claim > summary {
-  display: block;
-  padding: 1.1rem 1.25rem;
-  border-radius: inherit;
-  border-left: 3px solid var(--accent);
-}
-.claim > summary::-webkit-details-marker { display: none; }
-.claim-heading {
+.judgment { padding: 1.15rem; }
+.judgment-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  margin-bottom: 0.6rem;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+.verdict {
+  display: inline-block;
+  margin: 0;
+  padding: 0.28rem 0.64rem;
+  border-radius: 0.3rem;
+  font-size: 0.92rem;
   font-weight: 700;
 }
-.summary-action { color: var(--accent); font-size: 0.84rem; }
-.summary-action::after { content: " +"; }
-.claim[open] .summary-action::after { content: " −"; }
-.claim-quote { display: block; color: var(--ink); white-space: pre-wrap; }
-.claim-body { padding: 0.9rem 1.25rem 1.25rem; border-top: 1px solid var(--line); }
+.verdict[data-tone="contradicted"] { color: #842f20; background: #fceae5; }
+.verdict[data-tone="supported"] { color: #124e35; background: #e6f4ea; }
+.verdict[data-tone="insufficient"] { color: #62480c; background: #fff4d9; }
+.verdict[data-tone="unverifiable"] { color: #384e5d; background: #eaf0f5; }
+.claim-comparison, .answer-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.claim-comparison figure { margin: 0; padding: 0.75rem 0.9rem; border-radius: 0.3rem; background: var(--canvas); }
+.claim-comparison blockquote { margin: 0; font-size: clamp(1.06rem, 2.2vw, 1.32rem); font-weight: 650; }
+figcaption code { margin-left: 0.35rem; }
+.judgment-reason { margin: 0.82rem 0; }
+.inspect-evidence > summary {
+  width: fit-content;
+  padding: 0.48rem 0.78rem;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  border-radius: 0.3rem;
+  font-weight: 700;
+}
+.inspect-evidence > summary:hover { background: var(--shade); }
+.evidence-body { margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+.answer-comparison { margin-top: 1rem; border-top: 1px solid var(--line); }
+.answer-comparison blockquote { margin: 0 0 0.45rem; }
 .metadata { font-size: 0.84rem; color: var(--muted); }
 .metadata span { margin-left: 0.35rem; }
-.related { margin-top: 0.6rem; border: 1px solid var(--line); border-radius: 0.3rem; }
-.related > summary { padding: 0.65rem 0.8rem; font-weight: 650; }
-.related-body { padding: 0.65rem 0.8rem 0.85rem; border-top: 1px solid var(--line); }
-.related blockquote { margin: 0 0 0.8rem; }
+.review-panel { margin-top: 1.55rem; }
+.review-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+.review-controls button {
+  min-height: 2.5rem;
+  padding: 0.42rem 0.76rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: 650 0.9rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.review-controls button[aria-pressed="true"] { background: var(--shade); border-color: var(--accent); color: var(--accent); }
+.review-controls button:hover { border-color: var(--accent); }
+.review-controls .run-review { color: var(--paper); background: var(--accent); border-color: var(--accent); }
+.review-controls button:disabled { opacity: 0.6; cursor: wait; }
+.review-feedback { padding: 0.48rem 0.65rem; border-radius: 0.3rem; background: var(--shade); }
+.review-error { color: #842f20; background: #fceae5; }
+.result-provenance { margin-bottom: 0.5rem; }
+.review-list { padding: 0; margin: 0; list-style: none; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); }
+.review-list li + li { border-top: 1px solid var(--line); }
+.review-row > summary { padding: 0.5rem 0.7rem; }
+.review-row > summary span { margin-left: 0.35rem; }
+.review-row-body { padding: 0.35rem 0.85rem 0.65rem; }
+.review-row-body > .metadata:last-child { margin: 0.5rem 0 0; }
 .source-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
 figure { margin: 0.8rem 0 0; }
 figcaption { margin-bottom: 0.35rem; font-size: 0.86rem; font-weight: 700; }
@@ -108,6 +146,7 @@ pre {
   overflow-wrap: anywhere;
 }
 
+.timeline { margin-top: 1.55rem; }
 .timeline ol { padding: 0; list-style: none; }
 .timeline li + li { border-top: 1px solid var(--line); }
 .timeline details { scroll-margin: 1rem; }
@@ -123,7 +162,7 @@ pre {
 @media (max-width: 46rem) {
   .frame { width: calc(100% - 2rem); }
   .topbar-inner { padding-block: 0.5rem; }
-  .case-heading { padding: 1.65rem 0 1.25rem; }
-  .case-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-  .claim > summary, .claim-body { padding-inline: 0.85rem; }
+  .case-heading { padding: 1.25rem 0 0.85rem; }
+  .judgment { padding: 0.85rem; }
+  .claim-comparison, .answer-comparison { grid-template-columns: minmax(0, 1fr); }
 }

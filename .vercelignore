@@ -1,0 +1,10 @@
+.env
+.env.*
+.git
+.next
+.npm-cache
+.vercel
+node_modules
+test-results
+playwright-report
+*.tsbuildinfo

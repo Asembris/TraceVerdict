@@ -1,5 +1,8 @@
+import { examples } from "./examples.ts";
+import { demoExample, mayReviewTrace, reservePublicReview, type DemoExample } from "./review-access.ts";
 import { InvalidReview, verdicts, verifyReview } from "./review-findings.ts";
 import { InvalidTrace, isRecord, readReviewTrace } from "./review-trace.ts";
+import type { ReviewResult } from "./review-result.ts";
 
 const model = "gpt-6.2-astra";
 const maxRequestBytes = 192 * 1024;
@@ -127,7 +130,13 @@ function errorResponse(status: number, code: string, message: string) {
 
 export async function handleReview(
   request: Request,
-  { apiKey = process.env.OPENAI_API_KEY, fetchProvider = fetch, timeoutMs = deadlineMs } = {},
+  {
+    apiKey = process.env.OPENAI_API_KEY,
+    apiToken = process.env.REVIEW_API_TOKEN,
+    fetchProvider = fetch,
+    reserveDemo = reservePublicReview,
+    timeoutMs = deadlineMs,
+  } = {},
 ) {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
   if (contentType !== "application/json") {
@@ -138,9 +147,15 @@ export async function handleReview(
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]);
   const timeout = () => errorResponse(504, "review_timeout", "The review request exceeded its deadline.");
+  let example: DemoExample | undefined;
   let trace: ReturnType<typeof readReviewTrace>;
   try {
-    trace = readReviewTrace(await readJson(request.body, maxRequestBytes, signal));
+    const input = await readJson(request.body, maxRequestBytes, signal);
+    example = demoExample(input);
+    if (Array.isArray(input) && !mayReviewTrace(request.headers.get("authorization"), apiToken)) {
+      return errorResponse(401, "authorization_required", "Caller-supplied traces require a review API token.");
+    }
+    trace = readReviewTrace(example ? examples[example].trace.messages : input);
   } catch (error) {
     if (signal.aborted) return timeout();
     if (error instanceof BodyTooLarge) return tooLarge();
@@ -150,6 +165,16 @@ export async function handleReview(
 
   if (!apiKey?.trim()) {
     return errorResponse(503, "provider_unconfigured", "Set OPENAI_API_KEY on the server to enable reviews.");
+  }
+  if (example) {
+    try {
+      if (!await reserveDemo(signal)) {
+        return errorResponse(429, "demo_limit_reached", "All fresh demo reviews have been used. You can still inspect the saved review.");
+      }
+    } catch {
+      if (signal.aborted) return timeout();
+      return errorResponse(503, "demo_unavailable", "The fresh demo review is unavailable. You can still inspect the saved review.");
+    }
   }
   try {
     const finalIndex = trace.messages.findIndex((message) => message.message_id === trace.baseline.finalMessageId);
@@ -183,7 +208,7 @@ export async function handleReview(
       findings,
       alerts,
       provider: { model: result.model, latencyMs: Math.round(performance.now() - started), usage: result.usage },
-    });
+    } satisfies ReviewResult);
   } catch (error) {
     if (signal.aborted) return timeout();
     const message = error instanceof ProviderFailure || error instanceof InvalidReview

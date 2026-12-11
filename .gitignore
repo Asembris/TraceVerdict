@@ -1,9 +1,12 @@
 .env
 .env.*
 /.next/
+/.vercel/
 /.npm-cache/
 /node_modules/
 /next-env.d.ts
 /test-results/
 /playwright-report/
 *.tsbuildinfo
+.vercel
+.env*

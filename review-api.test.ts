@@ -1,7 +1,13 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { handleReview } from "./review-api.ts";
+import { handleReview as reviewRequest } from "./review-api.ts";
+import { reservePublicReview } from "./review-access.ts";
+
+const apiToken = "test-review-token";
+function handleReview(input: Request, options: NonNullable<Parameters<typeof reviewRequest>[1]>) {
+  return reviewRequest(input, { apiToken, ...options });
+}
 
 const earlier = { item_id: "A", conclusion: 'The record says "pending".' };
 const trace = [
@@ -18,10 +24,12 @@ const removal = {
   evidence: [{ messageId: "draft", quote: earlier.conclusion }],
 };
 
-function request(body: unknown) {
+function request(body: unknown, authorized = true) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (authorized) headers.set("Authorization", `Bearer ${apiToken}`);
   return new Request("http://localhost/api/review", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -142,5 +150,71 @@ test("provider rejection, incomplete output and timeouts return an error without
     assert.equal(body.error.code, code);
     assert.doesNotMatch(body.error.message, /private data/);
     assert.equal(body.findings, undefined);
+  }
+});
+
+test("public calls cannot submit traces or override demo input", async () => {
+  const fetchProvider: typeof fetch = async () => assert.fail("Unexpected provider call");
+  const reserveDemo = async () => assert.fail("Unexpected reservation");
+  for (const [body, status] of [
+    [trace, 401],
+    [{ example: "kubernetes", trace }, 400],
+    [{ example: "unknown" }, 400],
+  ] as const) {
+    const result = await handleReview(request(body, false), { apiKey: "test-key", fetchProvider, reserveDemo });
+    assert.equal(result.status, status);
+  }
+});
+
+test("a demo spends only after a reservation and sends the server-owned example", async () => {
+  const order: string[] = [];
+  const response = await handleReview(request({ example: "berkeley" }, false), {
+    apiKey: "test-key",
+    reserveDemo: async () => { order.push("reserve"); return true; },
+    fetchProvider: async (_url, options) => {
+      order.push("provider");
+      const payload = JSON.parse(JSON.parse(String(options?.body)).input);
+      assert.equal(payload.trace.at(-1).message_id, "M06");
+      assert.equal(payload.trace.find(({ message_id }: { message_id: string }) => message_id === "M05")
+        .content.output.source_id, "B09-S2");
+      return completion([]);
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(order, ["reserve", "provider"]);
+});
+
+test("a spent or unavailable public budget blocks direct demo calls before OpenAI", async () => {
+  const fetchProvider: typeof fetch = async () => assert.fail("Unexpected provider call");
+  for (const [reserveDemo, status, code] of [
+    [async () => false, 429, "demo_limit_reached"],
+    [async () => { throw new Error("Budget store offline"); }, 503, "demo_unavailable"],
+  ] as const) {
+    const result = await handleReview(request({ example: "kubernetes" }, false), {
+      apiKey: "test-key", fetchProvider, reserveDemo,
+    });
+    assert.equal(result.status, status);
+    assert.equal((await result.json()).error.code, code);
+  }
+});
+
+test("the quota store reserves against one shared non-expiring counter atomically", async () => {
+  const url = "https://quota.example";
+  for (const result of [1, 0]) {
+    const reserved = await reservePublicReview(new AbortController().signal, {
+      url,
+      token: "quota-token",
+      request: async (target, options) => {
+        assert.equal(target, url);
+        assert.equal(options?.method, "POST");
+        const [command, script, ...args] = JSON.parse(String(options?.body));
+        assert.equal(command, "EVAL");
+        assert.match(script, /GET[\s\S]*if used >=[\s\S]*INCR/);
+        assert.doesNotMatch(script, /EXPIRE/);
+        assert.deepEqual(args, [1, "traceverdict:m3:public-review-calls", 3]);
+        return Response.json({ result });
+      },
+    });
+    assert.equal(reserved, result === 1);
   }
 });

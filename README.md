@@ -1,6 +1,6 @@
 # TraceVerdict
 
-TraceVerdict M1 lets you compare a claim from an agent’s final answer with the earlier answer and evidence in two saved runs. The claim and evidence links are curated by hand. The app reads the saved traces locally and requires zero model calls or API keys.
+TraceVerdict compares an agent’s final answer with the evidence it had at the time. The judge demo opens on two curated examples with their original traces and saved API reviews. The saved path runs without an API key or model call.
 
 ## Run locally
 
@@ -15,8 +15,9 @@ Open [localhost:3000](http://localhost:3000).
 
 ## Inspect a claim
 
-- **Kubernetes** opens by default. Under **Final claim**, click **KEP-5471** (the “stable/GA” claim), then **Open earlier answer** and **Open logged evidence**. The release snapshot shows **New features in Alpha** at lines 343–344 and the numeric toleration feature at lines 405–410.
-- **Berkeley** is in the top navigation. Under **Final claim**, click **Item 24** (the non-adoption claim), then **Open earlier answer** and **Open logged evidence**. The earlier answer could only leave adoption unconfirmed. The council action record says the City Manager removed Item 24 at line 459.
+- **Kubernetes** opens on the KEP-5471 contradiction. Click **Inspect evidence** to see the Alpha heading at lines 343–344, the numeric toleration passage at lines 405–410, and the original answers.
+- Click **Berkeley** for the Item 24 supported correction. **Inspect evidence** opens the earlier uncertainty and the action record at line 459, where the City Manager removed Item 24 from the agenda.
+- **Simple diff** shows the earlier and final findings by item. **TraceVerdict** shows the evidence verdicts for the same response. **Run fresh review** requests a new result for the selected example. Click **Saved review** to return to the M2 capture.
 
 **Trace messages** shows the original message IDs and order. Open **Tool request** (`M04`) and **Tool result** (`M05`) for the call ID and full numbered snapshot. Each snapshot links to its public source and shows the recorded document hash.
 
@@ -31,15 +32,19 @@ The two fixtures come from `D:\check_valid\trace-checker-experiment`.
 
 The embedded source IDs, URLs and SHA-256 hashes match the experiment’s `source-manifest.json` and public documents archived in `sources/`. The fixtures preserve the decoded messages and their order.
 
+The saved review bodies in `traces/reviews/` are the original successful M2 API responses. `saved-reviews.ts` records the capture endpoint, commit, date and hashes of the decoded JSON inputs and responses. Offline checks re-verify the saved evidence against both traces.
+
 ## Review a trace over HTTP
 
-Set `OPENAI_API_KEY` in the server environment or the ignored `.env` at the repo root. Run `npm run build` and then `npm run start -- --hostname 127.0.0.1`. From the repo root in PowerShell, run:
+Set `OPENAI_API_KEY` and `REVIEW_API_TOKEN` in the server environment or ignored local environment files. Run `npm run build` and then `npm run start -- --hostname 127.0.0.1`. With the same review token in the client’s PowerShell environment, run the following from the repo root.
 
 ```powershell
-curl.exe -sS --fail-with-body -H "Content-Type: application/json" --data-binary "@traces/k35.json" http://127.0.0.1:3000/api/review
+curl.exe -sS --fail-with-body -H "Authorization: Bearer $env:REVIEW_API_TOKEN" -H "Content-Type: application/json" --data-binary "@traces/k35.json" http://127.0.0.1:3000/api/review
 ```
 
-Use `@traces/b09.json` for Berkeley. Each valid request sends its visible trace and deterministic diff to OpenAI in one GPT-6.2 Astra call at medium reasoning.
+Use `@traces/b09.json` for Berkeley. Authorized requests use one GPT-6.2 Astra call at medium reasoning after validation.
+
+The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"example":"berkeley"}`. It reviews only these server-owned traces. The preview uses an atomic Redis reservation shared by both examples and all instances using that store. It allows three total public attempts, including provider failures, and blocks new public model calls if the budget is exhausted or the store is unavailable. The saved review remains available.
 
 **Input.** POST a JSON array of 2–128 messages in chronological order, with a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant`, or `tool`), and `content` (a string, object, or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. Use stable, unique item IDs within each answer. The recommendation can be omitted and the findings array may be empty. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
 
@@ -53,9 +58,13 @@ A removal cites the earlier finding and identifies the final message examined. `
 
 The endpoint limits request bodies to 192 KiB, model output to 8,000 tokens, and the request to 120 seconds. Invalid input and provider failures return a non-2xx status and an `error` object with a code and message.
 
-### Live verification
+### Vercel preview
 
-On December 11, 2026, each saved trace went through the production endpoint once using the PowerShell command above. Both reviews examined final message `M06`.
+Set `OPENAI_API_KEY` and `REVIEW_API_TOKEN` as Preview secrets. Connect a free Upstash Redis resource to Preview using `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the `UPSTASH_REDIS_REST_*` equivalents also work). Keep the same Redis resource across preview redeployments to retain the shared limit. Deploy the feature branch as a Preview and allow signed-out access to the dedicated judge project.
+
+### M2 live verification
+
+On December 11, 2026, each saved trace went through the production endpoint once. Both reviews examined final message `M06`.
 
 | Run | Observed verdict and evidence | HTTP latency | Input / output tokens | Est. USD |
 | --- | --- | ---: | ---: | ---: |

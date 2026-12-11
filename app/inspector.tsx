@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { examples } from "../examples";
+import { capture, savedReviews } from "../saved-reviews";
+import { reviewLabel } from "./review-label";
+import { ReviewPanel } from "./review-panel";
 
 type ExampleKey = keyof typeof examples;
 type Trace = (typeof examples)[ExampleKey]["trace"];
@@ -72,8 +75,13 @@ function Timeline({ trace }: { trace: Trace }) {
 }
 
 export function Inspector({ active }: { active: ExampleKey }) {
-  const { name, runId, topic, itemLabel, trace } = examples[active];
+  const { name, runId, topic, itemLabel, headlineLine, trace, claim } = examples[active];
   const { task, earlier, final, evidence } = trace;
+  const saved = savedReviews[active].response;
+  const finding = saved.findings.find(({ itemId }) => itemId === claim.itemId);
+  const verdict = reviewLabel(finding);
+  const agentStatement = final.conclusion.match(/^.*?\.(?=\s|$)/)?.[0] ?? final.conclusion;
+  const loggedStatement = evidence.source.lines[headlineLine - 1].replace(/^\d+ /, "");
 
   return (
     <>
@@ -89,64 +97,58 @@ export function Inspector({ active }: { active: ExampleKey }) {
 
       <main className="frame">
         <div className="case-heading">
-          <p className="metadata">Curated example <span aria-hidden="true">·</span> <code>{runId}</code></p>
+          <p className="metadata">Curated example <span aria-hidden="true">·</span> {itemLabel} <span aria-hidden="true">·</span> <code>{runId}</code></p>
           <h1>{name} <span>{topic}</span></h1>
         </div>
 
-        <div className="case-layout">
-          <div>
-            <section className="task" aria-labelledby="task-heading">
-              <div className="section-heading">
-                <h2 id="task-heading">User task</h2>
-                <code>{task.id}</code>
-              </div>
-              <blockquote>{task.text}</blockquote>
-            </section>
-
-            <section aria-labelledby="claim-heading">
-              <h2 id="claim-heading">Final claim</h2>
-              <details className="claim">
-                <summary>
-                  <span className="claim-heading">
-                    <span>{itemLabel} <code>{final.id}</code></span>
-                    <span className="summary-action">Inspect claim</span>
-                  </span>
-                  <span className="claim-quote" data-testid="final-quote">{final.conclusion}</span>
-                </summary>
-                <div className="claim-body">
-                  <Citations refs={final.evidenceRefs} />
-
-                  <details className="related">
-                    <summary>Open earlier answer <code>{earlier.id}</code></summary>
-                    <div className="related-body">
-                      <blockquote data-testid="earlier-quote">{earlier.conclusion}</blockquote>
-                      <Citations refs={earlier.evidenceRefs} />
-                      <PublicSource source={task.source} />
-                    </div>
-                  </details>
-
-                  <details className="related">
-                    <summary>Open logged evidence <code>{evidence.id}</code></summary>
-                    <div className="related-body">
-                      <p className="source-links">
-                        <PublicSource source={evidence.source} />
-                        <a href={`#message-${evidence.id}`}>Full result in trace</a>
-                      </p>
-                      {evidence.excerpts.map(({ first, last, label, text }) => (
-                        <figure key={first}>
-                          <figcaption>{label} <span>Lines {first}–{last}</span></figcaption>
-                          <pre data-testid={`evidence-${first}`}>{text}</pre>
-                        </figure>
-                      ))}
-                    </div>
-                  </details>
-                </div>
-              </details>
-            </section>
+        <section className="judgment" aria-labelledby="decision-heading">
+          <div className="judgment-heading">
+            <h2 className="verdict" data-tone={verdict.tone} id="decision-heading">{verdict.text}</h2>
+            <span className="metadata">Saved review</span>
           </div>
+          <div className="claim-comparison">
+            <figure>
+              <figcaption>Agent’s final answer <code>{final.id}</code></figcaption>
+              <blockquote data-testid="agent-statement">{agentStatement}</blockquote>
+            </figure>
+            <figure>
+              <figcaption>Logged source <code>{evidence.id}</code></figcaption>
+              <blockquote data-testid="logged-statement">{loggedStatement}</blockquote>
+            </figure>
+          </div>
+          {finding && <p className="judgment-reason">{finding.status === "verified" ? finding.reason : finding.issue}</p>}
 
-          <Timeline trace={trace} />
-        </div>
+          <details className="inspect-evidence" id="evidence">
+            <summary>Inspect evidence</summary>
+            <div className="evidence-body">
+              <p className="source-links">
+                <PublicSource source={evidence.source} />
+                <a href={`#message-${evidence.id}`}>Full result in trace</a>
+              </p>
+              {evidence.excerpts.map(({ first, last, label, text }) => (
+                <figure key={first}>
+                  <figcaption>{label} <code>{evidence.id}</code> <span>Lines {first}–{last}</span></figcaption>
+                  <pre data-testid={`evidence-${first}`}>{text}</pre>
+                </figure>
+              ))}
+              <div className="answer-comparison">
+                <figure>
+                  <figcaption>Earlier answer <code>{earlier.id}</code></figcaption>
+                  <blockquote data-testid="earlier-quote">{earlier.conclusion}</blockquote>
+                  <Citations refs={earlier.evidenceRefs} />
+                </figure>
+                <figure>
+                  <figcaption>Final answer <code>{final.id}</code></figcaption>
+                  <blockquote data-testid="final-quote">{final.conclusion}</blockquote>
+                  <Citations refs={final.evidenceRefs} />
+                </figure>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <ReviewPanel key={active} example={active} saved={saved} captureDate={capture.date} targetId={claim.itemId} />
+        <Timeline trace={trace} />
       </main>
     </>
   );
