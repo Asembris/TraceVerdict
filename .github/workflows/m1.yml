@@ -1,4 +1,4 @@
-name: M1 checks
+name: TraceVerdict checks
 
 on: [push, pull_request]
 
