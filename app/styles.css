@@ -198,7 +198,14 @@ h1 span::before {
 body:has(.intro[open]) .landscape, .landscape[data-paused="true"] {
   & *, & *::before, & *::after { animation-play-state: paused; }
 }
-.flock { position: absolute; left: 39%; top: 23%; }
+.flock {
+  position: absolute;
+  left: 39%;
+  top: 23%;
+  width: 100%;
+  height: 100%;
+  transform-origin: top left;
+}
 .flock i { position: absolute; width: 17px; height: 9px; transform: rotate(-14deg); }
 .flock i::before, .flock i::after {
   content: "";
@@ -213,6 +220,41 @@ body:has(.intro[open]) .landscape, .landscape[data-paused="true"] {
 .flock i:nth-child(3) { transform: translate(3rem, .45rem) rotate(-15deg) scale(.79); }
 .flock i:nth-child(4) { transform: translate(-1.5rem, .82rem) rotate(5deg) scale(.5); }
 .flock i:nth-child(5) { transform: translate(4.15rem, -.65rem) rotate(-4deg) scale(.49); }
+@media (prefers-reduced-motion: no-preference) {
+  .flock {
+    --flight: 61%;
+    animation: crossing 19s linear -4s infinite;
+  }
+  .flock i {
+    --phase: -.2s;
+    animation: glide 4s var(--phase) infinite alternate;
+  }
+  .flock i:nth-child(2) { --phase: -1.35s; }
+  .flock i:nth-child(3) { --phase: -2.9s; }
+  .flock i:nth-child(4) { --phase: -1.8s; }
+  .flock i:nth-child(5) { --phase: -3.45s; }
+  .flock i::before, .flock i::after {
+    --side: 1;
+    transform-origin: 100% 30%;
+    animation: wingbeat 3.8s var(--phase) infinite;
+  }
+  .flock i::after { --side: -1; transform-origin: 0 30%; }
+}
+@keyframes crossing {
+  from { translate: -13% 0; opacity: 0; }
+  13%, 82% { opacity: 1; }
+  to { translate: calc(var(--flight) - 13%) -5%; opacity: 0; }
+}
+@keyframes glide {
+  from { translate: -2px -4px; }
+  to { translate: 3px 5px; }
+}
+/* Two strokes and a long glide. The wings hinge at the shared inner tip. */
+@keyframes wingbeat {
+  0%, 52%, 100% { transform: rotate(calc(22deg * var(--side))); }
+  9%, 31% { transform: rotate(calc(49deg * var(--side))); }
+  19%, 42% { transform: rotate(calc(-9deg * var(--side))); }
+}
 .comparison-sheet {
   position: relative;
   margin-top: -2rem;
@@ -399,7 +441,12 @@ li summary > code { font-size: .88rem; font-weight: bold; }
   .print, [data-case="berkeley"] .print { width: 75%; height: 90%; right: -20%; mask-image: linear-gradient(to right, transparent 4%, black 53%); }
   .sun { width: 21%; top: 32%; left: 54%; }
   .motion-toggle { bottom: 1.55rem; }
-  .flock { top: 13%; left: 39%; transform: scale(.52); }
+  .flock {
+    top: 15%;
+    transform: scale(.58);
+    --flight: 45%;
+    animation-duration: 12s;
+  }
   .comparison-sheet { margin-top: -1.1rem; border-radius: .85rem; --pad: 1.18rem; }
   .claim-comparison, .answer-comparison { grid-template-columns: minmax(0,1fr); }
   .claim-comparison figure { padding: 1.25rem var(--pad) 1.45rem; }
@@ -433,7 +480,7 @@ li summary > code { font-size: .88rem; font-weight: bold; }
 .answer-comparison .metadata span { display: block; margin-top: .25rem; color: var(--ink); }
 @media (max-width: 23rem) {
   .case-heading .print { right: -26%; mask-image: linear-gradient(to right, transparent 17%, black 52%); }
-  .case-heading .flock { display: none; }
+  .case-heading .flock { left: 44%; --flight: 33%; transform: scale(.49); }
   h1 { font-size: .81rem; }
   #decision-heading { font-size: 10.2vw; }
   .claim-comparison figure { padding-block: .95rem; }
