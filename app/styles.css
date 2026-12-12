@@ -336,6 +336,7 @@ pre {
 .answer-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem; padding-top: .4rem; border-top: 1px solid var(--line); }
 .answer-comparison blockquote { margin-block: .7rem; font-size: 1.02rem; line-height: 1.55; }
 .metadata, .hash { color: var(--graphite); font-size: .82rem; }
+.result-provenance { overflow-wrap: anywhere; }
 .answer-comparison .metadata span { display: block; margin-top: .2rem; color: var(--ink); font-family: var(--mono); font-size: .76rem; }
 
 /* The file: everything below the desk, for reading at length. */

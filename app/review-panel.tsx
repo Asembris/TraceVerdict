@@ -128,6 +128,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
   const freshFinding = fresh?.findings.find(f => f.itemId === targetId);
   const freshLabel = freshFinding ? reviewLabel(freshFinding).text : "No finding returned";
   const differs = freshLabel !== savedLabel;
+  const providerName = result.provider.name === "nvidia" ? "NVIDIA" : "OpenAI";
   const seconds = (result.provider.latencyMs / 1000).toFixed(1);
   const focusFirst = <T extends { itemId: string }>(items: T[]) => [
     ...items.filter(({ itemId }) => itemId === targetId),
@@ -208,7 +209,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
           <button type="button" aria-pressed={view === "diff"} onClick={() => setView("diff")}><GitCompareArrows />Simple diff</button>
         </div>
         <p className="metadata result-provenance">
-          {source === "saved" ? `Saved review · Captured ${captureDate}` : "Fresh review"} · {result.provider.model} · {seconds} s
+          {source === "saved" ? `Saved review · Captured ${captureDate}` : "Fresh review"} · {providerName} · {result.provider.model} · {seconds} s
         </p>
       </div>
       {view === "traceverdict" ? (
