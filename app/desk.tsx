@@ -1,15 +1,12 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { openLineEvent } from "./evidence-disclosure";
 import { pathData, threadPath, type Box } from "./thread-path";
 
 // Open the evidence drawer on one logged line. The drawer handles the scroll once it has opened.
 export function openLine(line: number) {
-  const drawer = document.getElementById("evidence");
-  if (!(drawer instanceof HTMLDetailsElement)) return;
-  drawer.dataset.jump = String(line);
-  if (drawer.open) drawer.dispatchEvent(new Event("toggle"));
-  else drawer.open = true;
+  window.dispatchEvent(new CustomEvent(openLineEvent, { detail: line }));
 }
 
 export function RecordLine({ line, hint, children, ...rest }: {
