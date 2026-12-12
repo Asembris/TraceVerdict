@@ -285,6 +285,57 @@ figcaption code {
   gap: 1rem 2rem;
   margin-top: 1.7rem;
 }
+/* A short note on the desk leads to the policy for the whole answer. */
+.gate-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  width: fit-content;
+  gap: .45rem;
+  margin-top: .85rem;
+  min-height: 2.25rem;
+  font-size: .96rem;
+  font-weight: 560;
+  color: var(--on-desk);
+  text-decoration: none;
+}
+.gate-link > svg, .gate-link strong { color: var(--highlighter); }
+.gate-link[data-decision="HOLD"] :is(strong, svg) { color: var(--pen-desk); }
+.gate-link[data-decision="ALLOW"] :is(strong, svg) { color: var(--stet-desk); }
+.gate-link span { display: inline-flex; align-items: center; gap: .25rem; margin-left: .4rem; color: var(--on-desk-muted); font-size: .88em; }
+.gate-link span svg { width: 1em; height: 1em; }
+.gate-link:hover span { color: white; text-decoration: underline; text-underline-offset: .2em; }
+.judgment .sheets { margin-top: 1.2rem; }
+#publication:focus { outline: none; }
+.gate-note {
+  --decision-ink: #775600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem 1.4rem;
+  padding: .9rem 1.25rem;
+  border-left: .25rem solid var(--decision-ink);
+  background: var(--paper);
+  margin-bottom: 1rem;
+  font-size: .92rem;
+  overflow-wrap: anywhere;
+}
+.gate-note[data-decision="HOLD"] { --decision-ink: var(--pen-paper); }
+.gate-note[data-decision="ALLOW"] { --decision-ink: var(--stet-paper); }
+.gate-note h3 { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .5rem; font-size: 1.02rem; margin-bottom: .25rem; }
+.gate-note h3 :is(svg, strong) { color: var(--decision-ink); }
+.gate-policy { max-width: 42ch; font-size: .88rem; }
+.gate-policy summary { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.75rem; font-weight: 640; }
+.gate-policy summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+.gate-policy details[open] svg { rotate: 180deg; }
+.gate-policy details p { margin-top: .4rem; }
+.gate-note code { white-space: nowrap; color: var(--ink); font-size: .96em; }
+@media (max-width: 46rem) {
+  .gate-link { margin-top: .35rem; font-size: .83rem; gap: .35rem; }
+  .judgment .sheets { margin-top: .55rem; }
+  .gate-note { display: grid; padding: .8rem; }
+  .gate-policy { max-width: none; }
+}
 .judgment-reason { max-width: 62ch; color: var(--on-desk-muted); font-size: .98rem; }
 .judgment-reason strong { color: var(--pen-desk); font-weight: 700; }
 [data-tone="supported"] .judgment-reason strong { color: var(--stet-desk); }

@@ -16,6 +16,10 @@ test("replay the saved reviews, ignoring an empty alerts list when a contradicti
   const mixed = structuredClone(kubernetes);
   mixed.alerts = [];
   mixed.findings.shift();
+  const other = mixed.findings[1];
+  assert.ok(other.status === "verified");
+  other.verdict = "insufficient_evidence";
+  other.evidence = [];
   mixed.findings[0] = { itemId: mixed.findings[0].itemId, finalMessageId: "M06", status: "unverifiable", issue: "Missing" };
   const result = decidePublication(k35, mixed);
   assert.equal(result.decision, "HOLD");
@@ -32,6 +36,8 @@ test("require complete, unique coverage of the recomputed baseline", () => {
   ]) {
     assert.equal(decidePublication(b09, { ...saved, findings }).decision, "HUMAN_REVIEW");
   }
+  const unresolved = { ...a, status: "unverifiable", issue: "Missing evidence" };
+  assert.match(decidePublication(b09, { ...saved, findings: [unresolved, b] }).reason, /no verified change for 24/);
   const stale = structuredClone(saved);
   stale.baseline.changes[0].after!.conclusion = "Different answer";
   assert.equal(decidePublication(b09, stale).decision, "HUMAN_REVIEW");

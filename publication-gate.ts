@@ -31,10 +31,12 @@ export function decidePublication(messages: unknown, review: unknown): Publicati
 
     // The API omits change kind. Restore it from the trace, never from the caller.
     const replay = [];
+    let unresolved: string | undefined;
     for (const finding of review.findings) {
       if (!isRecord(finding) || !shortText(finding.itemId, 128)) continue;
       const change = changes.find(c => c.itemId === finding.itemId);
       if (!change || finding.status !== "verified") {
+        unresolved ??= finding.itemId;
         replay.push({ itemId: finding.itemId });
         continue;
       }
@@ -47,6 +49,7 @@ export function decidePublication(messages: unknown, review: unknown): Publicati
     }
     if (review.error || replay.length !== review.findings.length) return human("The review contains invalid results.");
     if (!sameData(trace.baseline, review.baseline)) return human("The review does not match the trace.");
+    if (unresolved) return human(`The review has no verified change for ${unresolved}.`);
     for (const finding of findings) {
       if (finding.status !== "verified") return human(`${finding.itemId} — ${finding.issue}`);
       if (finding.verdict !== "supported_correction") return human(`${finding.itemId} has insufficient evidence.`);
