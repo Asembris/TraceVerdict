@@ -124,4 +124,4 @@ npx playwright install --only-shell chromium
 npm run test:browser
 ```
 
-The browser checks launch the production build, follow both claim paths and compare the displayed quotes with the saved answer and source messages. The GitHub Actions workflow runs the same checks on pushes and pull requests. API tests use a stubbed provider.
+The browser checks launch the production build, follow both claim paths and compare the displayed quotes with the saved answer and source messages. API tests use a stubbed provider. See the [CI guide](docs/ci.md) for coverage, accessibility, security and offline evidence checks, including how to reproduce failures locally.
