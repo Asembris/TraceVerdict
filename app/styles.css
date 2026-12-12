@@ -518,3 +518,17 @@ li summary > code { font-size: .85rem; font-weight: 600; }
   .headline { font-size: clamp(1.6rem, 4.4vw, 2.6rem); }
 }
 .review-row-body figcaption span { color: var(--graphite-light); font-weight: 450; font-family: var(--mono); font-size: .76rem; }
+.review-heading h2 { display: flex; align-items: center; gap: .55rem; }
+.review-heading h2 svg { width: 1.3rem; height: 1.3rem; }
+li summary > code { white-space: nowrap; }
+@media (max-width: 46rem) {
+  /* Keep Berkeley's record line on the first screen; the citations stay in the evidence panel. */
+  .answer:has(.superseded) .cites { display: none; }
+  .superseded figcaption span { display: none; }
+}
+@media (max-width: 22.5rem) {
+  :root { --gutter: 1rem; }
+  .brand { font-size: .95rem; gap: .35rem; }
+  .brand-mark { width: 1.2rem; height: 1.2rem; }
+  nav a { padding: .3rem .45rem; font-size: .76rem; }
+}
