@@ -168,3 +168,16 @@ main:focus { outline: none; }
   .nav-dot { display: none; }
 }
 
+/* ---------- Disclosures ---------- */
+li summary::after { transition: rotate .45s var(--out), margin .45s var(--out); }
+li details[data-state="closing"] > summary::after { rotate: 45deg; margin-top: -.2rem; }
+li details[data-state="opening"] > summary::after { rotate: 225deg; margin-top: .2rem; }
+li summary { transition: background-color .2s ease; }
+.inspect-evidence svg { transition: rotate .45s var(--out); }
+.inspect-evidence { transition: background-color .2s ease, box-shadow .25s ease, translate .2s ease; }
+.inspect-evidence:active { translate: 0 1px; }
+.evidence-panel { min-height: 0; }
+.record-line { transition: background-color .2s ease; }
+.open-hint { transition: translate .35s var(--spring), box-shadow .25s ease; }
+.record-line:hover .open-hint { translate: 2px -1px; box-shadow: 0 4px 10px -6px #17203680; }
+

@@ -9,6 +9,7 @@ import { examples } from "../examples";
 import { savedReviews } from "../saved-reviews";
 import { reviewLabel } from "./review-label";
 import { SiteHeader } from "./site-header";
+import { SmoothDisclosures } from "./smooth-disclosures";
 
 export const metadata: Metadata = {
   title: "TraceVerdict",
@@ -19,10 +20,10 @@ export const viewport: Viewport = { themeColor: "#172036" };
 
 const routes = { kubernetes: "/", berkeley: "/berkeley" } as const;
 const cases = (Object.keys(routes) as (keyof typeof routes)[]).map((key) => {
-  const { name, claim } = examples[key];
+  const { name, runId, topic, claim } = examples[key];
   const finding = savedReviews[key].response.findings.find(({ itemId }) => itemId === claim.itemId);
   const { text, tone } = reviewLabel(finding);
-  return { href: routes[key], name, verdict: text, tone };
+  return { href: routes[key], name, run: runId, topic, verdict: text, tone };
 });
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <SiteHeader cases={cases} />
         {children}
+        <SmoothDisclosures />
       </body>
     </html>
   );
