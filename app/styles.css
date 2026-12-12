@@ -362,10 +362,11 @@ h2 { font-size: 1.6rem; font-weight: 680; font-stretch: 87.5%; letter-spacing: -
 .review-controls button { display: flex; align-items: center; gap: .45rem; padding: .58rem .85rem; font-weight: 640; border-radius: .42rem; }
 .review-controls button svg { width: 1rem; height: 1rem; }
 .review-controls button:hover { background: #dde2ea; }
-.review-controls button:disabled { opacity: .6; cursor: wait; }
+#review-quota { max-width: 52ch; margin-top: .35rem; }
+.review-controls button:disabled { color: var(--graphite); background: #dde2ea; cursor: not-allowed; }
 .review-sources button[aria-pressed=true] { color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
 .review-controls .run-review { color: var(--on-desk); background: var(--desk); }
-.review-controls .run-review:hover { background: #24304d; }
+.review-controls .run-review:enabled:hover { background: #24304d; }
 .switcher { padding: .25rem; gap: .15rem; background: #dde2ea; border-radius: .55rem; }
 .switcher button { color: var(--graphite); padding: .45rem .9rem; }
 .switcher button[aria-pressed=true] { color: var(--ink); background: var(--paper); box-shadow: 0 1px 3px #17203626; }

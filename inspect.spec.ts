@@ -232,6 +232,35 @@ test("fresh review failure leaves the saved evidence usable", async ({ page }) =
   await expect(run).toBeEnabled();
 });
 
+test("the shared demo limit is disclosed and exhaustion leaves both saved reviews usable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let calls = 0;
+  await page.route("**/api/review", route => {
+    calls++;
+    return route.fulfill({ status: 429, json: { error: { code: "demo_limit_reached" } } });
+  });
+  await page.goto("/");
+  const run = page.getByRole("button", { name: "Run fresh review" });
+  await expect(run).toHaveAccessibleDescription(/Everyone shares three fresh attempts across both examples/);
+  await expect(page.locator("#review-quota")).toBeVisible();
+  expect(calls).toBe(0);
+  await run.click();
+  await expect(run).toBeDisabled();
+  await expect(run).toHaveAccessibleDescription(/All three shared attempts have been used/);
+  await expect(page.locator(".review-error")).toHaveCount(0);
+  await expect(page.locator(".review-list")).toContainText("Contradiction");
+  await page.getByRole("button", { name: "Inspect evidence" }).click();
+  await expect(page.getByTestId("evidence-343")).toBeVisible();
+  await page.getByRole("navigation", { name: "Footer cases" }).getByRole("link", { name: /Berkeley/ }).click();
+  await expect(page.locator(".review-list")).toContainText("Supported correction");
+  await expect(run).toBeDisabled();
+  await page.reload();
+  await expect(run).toBeDisabled();
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  await expect(page.getByRole("list", { name: "Simple diff changes" })).toBeVisible();
+  expect(calls).toBe(1);
+});
+
 test("a fresh response can show insufficient evidence and failed verification", async ({ page }) => {
   const response = {
     ...savedKubernetes,

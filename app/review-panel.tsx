@@ -1,14 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BookmarkCheck, GitCompareArrows, Layers, RotateCcw, ScanSearch } from "lucide-react";
 import type { DemoExample } from "../review-access";
 import type { ReviewedFinding } from "../review-findings";
 import type { ReviewResult } from "../review-result";
 import { reviewLabel } from "./review-label";
 
-type RequestState = { phase: "idle" | "pending" } | { phase: "failure"; message: string };
+const exhaustedKey = "traceverdict:demo-limit-reached";
+type RequestState = { phase: "idle" | "pending" | "exhausted" } | { phase: "failure"; message: string };
 type Change = ReviewResult["baseline"]["changes"][number];
+
+function subscribeToStorage(notify: () => void) {
+  window.addEventListener("storage", notify);
+  return () => window.removeEventListener("storage", notify);
+}
+
+function exhaustedInTab() {
+  try {
+    return sessionStorage.getItem(exhaustedKey) === "true";
+  } catch {
+    return false;
+  }
+}
 
 const fieldLabels = {
   added: "Added",
@@ -120,6 +134,10 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
     ...items.filter(({ itemId }) => itemId !== targetId),
   ];
 
+  // Only a confirmed server refusal disables the shared demo in this tab.
+  const remembered = useSyncExternalStore(subscribeToStorage, exhaustedInTab, () => false);
+  const exhausted = state.phase === "exhausted" || remembered;
+
   async function runFresh() {
     setState({ phase: "pending" });
     try {
@@ -128,7 +146,18 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ example }),
       });
-      const body: (ReviewResult & { error?: { message?: string } }) | null = await response.json().catch(() => null);
+      const body: (ReviewResult & { error?: { code?: string; message?: string } }) | null = await response.json().catch(() => null);
+      if (response.status === 429 && body?.error?.code === "demo_limit_reached") {
+        setSource("saved");
+        setState({ phase: "exhausted" });
+        try {
+          sessionStorage.setItem(exhaustedKey, "true");
+        } catch {
+          // The current panel stays disabled even without storage.
+        }
+        return;
+      }
+
       if (!response.ok || !body?.baseline || !body.provider || !Array.isArray(body.findings)) {
         setState({ phase: "failure", message: body?.error?.message ?? "The review service returned an error." });
         return;
@@ -144,13 +173,23 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
   return (
     <section className="review-panel" aria-labelledby="review-heading">
       <div className="review-heading">
-        <h2 id="review-heading"><Layers />Compare reviews</h2>
+        <div>
+          <h2 id="review-heading"><Layers />Compare reviews</h2>
+          <p id="review-quota" className="metadata" aria-live="polite">
+            {exhausted
+              ? "All three shared attempts have been used. Saved reviews and evidence are still available."
+              : "Everyone shares three fresh attempts across both examples. A failed review can still use one."}
+          </p>
+        </div>
         <div className="review-controls review-sources" role="group" aria-label="Review source">
           <button type="button" aria-pressed={source === "saved"} onClick={() => setSource("saved")}><BookmarkCheck />Saved review</button>
           {fresh && (
             <button type="button" aria-pressed={source === "fresh"} onClick={() => setSource("fresh")}>Latest fresh review</button>
           )}
-          <button type="button" className="run-review" disabled={state.phase === "pending"} onClick={runFresh}><RotateCcw />Run fresh review</button>
+          <button type="button" className="run-review" aria-describedby="review-quota"
+            disabled={state.phase === "pending" || exhausted} onClick={runFresh}>
+            <RotateCcw />Run fresh review
+          </button>
         </div>
       </div>
       <div role="status">
