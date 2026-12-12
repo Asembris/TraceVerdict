@@ -83,6 +83,26 @@ test("the baseline preserves meaningful underscores in code identifiers", () => 
   assert.deepEqual(compare("__Call the constructor__.", "Call the constructor."), []);
 });
 
+test("numeric operators survive Markdown normalization in both fields", () => {
+  function compare(before: string, after: string) {
+    const { baseline } = readReviewTrace([before, after].map((text, i) => ({
+      message_id: String(i), role: "assistant", content: {
+        findings: [{ item_id: "A", conclusion: text, recommended_action: text }],
+      },
+    })));
+    return baseline.changes.flatMap(change => change.fields);
+  }
+
+  for (const [before, after] of [
+    ["+ 50%", "- 50%"], ["> 10", "10"], ["Limit\n> **10**", "Limit\n10"],
+    ["- .5", ".5"], ["+ $12", "$12"], ["> -3", "-3"],
+  ]) {
+    assert.deepEqual(compare(before, after), ["conclusion", "recommendedAction"], before);
+  }
+  assert.deepEqual(compare("## Limit\n- Wait\n+ Retry\n> Pending\n* 10 days", "Limit Wait Retry Pending 10 days"), []);
+  assert.deepEqual(compare("> **10**", "> 10"), []);
+});
+
 test("both M1 message arrays go through the same decoder directly", () => {
   for (const capture of [kubernetes, berkeley]) {
     const { messages, baseline } = readReviewTrace(capture);
