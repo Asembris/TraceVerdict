@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { adaptTrace, connectReview, verifyCitations } from "./review.mjs";
+import { adaptTrace, connectReview, estimateReviewUsd, verifyCitations } from "./review.mjs";
 
 const turns = [
   { id: "question", actor: "user", content: "Which edition?" },
@@ -84,6 +84,13 @@ test("the client stops on a missing or rejected token and rejects off-origin sha
     assert.equal(body, "[]");
     return Response.json({ error: { code: "authorization_required" } }, { status: 401 });
   } }), /failed before generation \(HTTP 401\)/);
+});
+
+test("Astra price estimates never apply to NVIDIA reviews", () => {
+  const { review, estimatedUsd } = JSON.parse(readFileSync(new URL("receipt.json", import.meta.url), "utf8"));
+  assert.equal(estimateReviewUsd(review.provider), estimatedUsd.review);
+  assert.equal(estimateReviewUsd({ ...review.provider, name: "openai" }), estimatedUsd.review);
+  assert.equal(estimateReviewUsd({ ...review.provider, name: "nvidia" }), null);
 });
 
 test("the saved deployed receipt preserves the edition evidence and the failed quote check", () => {

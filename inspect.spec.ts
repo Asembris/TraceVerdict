@@ -210,6 +210,24 @@ test("a conflicting fresh verdict stays distinct from the saved headline in both
   await expect(status).toHaveText(difference);
 });
 
+test("fresh provider provenance follows the selected review and never replaces the saved attribution", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const model = "private/nvidia/nemotron-3.5-super-120b-a12b";
+  const provider = { ...savedKubernetes.provider, name: "nvidia", model, latencyMs: 12456 };
+  await page.route("**/api/review", route => route.fulfill({ json: { ...savedKubernetes, provider } }));
+  await page.goto("/");
+  const provenance = page.locator(".result-provenance");
+  await expect(provenance).toContainText("OpenAI · gpt-6.2-astra");
+  await page.getByRole("button", { name: "Run fresh review" }).click();
+  await expect(provenance).toHaveText(`Fresh review · NVIDIA · ${model} · 12.5 s`);
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  await expect(provenance).toContainText(model);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.getByRole("button", { name: "Saved review", exact: true }).click();
+  await expect(provenance).toContainText("OpenAI · gpt-6.2-astra");
+  await expect(provenance).not.toContainText("NVIDIA");
+});
+
 test("fresh review failure leaves the saved evidence usable", async ({ page }) => {
   const gate = Promise.withResolvers<void>();
   await page.route("**/api/review", async (route) => {

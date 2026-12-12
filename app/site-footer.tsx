@@ -63,7 +63,7 @@ export function SiteFooter({ cases, provenance }: { cases: (CaseLink & { run: st
           </dl>
         </div>
         <div className="colophon-col" style={{ "--c": 3 } as React.CSSProperties}>
-          <p className="colophon-label">Provenance</p>
+          <p className="colophon-label">Saved provenance</p>
           <dl className="colophon-facts">
             <div><dt>Captured</dt><dd>{provenance.date}</dd></div>
             <div><dt>Endpoint</dt><dd><code>{provenance.endpoint}</code></dd></div>
