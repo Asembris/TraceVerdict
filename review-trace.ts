@@ -73,6 +73,14 @@ type Baseline = {
   changes: BaselineChange[];
 };
 
+const currencyCodes = new Set(Intl.supportedValuesOf("currency"));
+
+function startsWithQuantity(text: string) {
+  const match = /^[+−-]?(?:\p{Sc}\s*|([A-Z]{3})\s+)?\.?\p{N}/u.exec(text);
+  // Keep ordinary Markdown list items like "- API 50" out of the currency case.
+  return match !== null && (!match[1] || currencyCodes.has(match[1]));
+}
+
 function formatForComparison(text: string) {
   return text
     .replace(/(\*\*|`+)(\S(?:.*?\S)?)\1/g, "$2")
@@ -83,7 +91,7 @@ function formatForComparison(text: string) {
     )
     // A sign or comparison before a number can change the claim, even at a line break.
     .replace(/^[ \t]*(#{1,6}|[>*+-])[ \t]+(.*)$/gm, (line, marker, body) =>
-      /^[>+-]$/.test(marker) && /^[+−-]?\p{Sc}?\.?\p{N}/u.test(body) ? line : body,
+      /^[>+-]$/.test(marker) && startsWithQuantity(body) ? line : body,
     )
     .replace(/\s+/g, " ")
     .trim();

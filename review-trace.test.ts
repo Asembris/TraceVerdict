@@ -96,11 +96,13 @@ test("numeric operators survive Markdown normalization in both fields", () => {
   for (const [before, after] of [
     ["+ 50%", "- 50%"], ["> 10", "10"], ["Limit\n> **10**", "Limit\n10"],
     ["- .5", ".5"], ["+ $12", "$12"], ["> -3", "-3"],
+    ["+ $ 50", "- $ 50"], ["+ USD 50", "- USD 50"], ["> $ 10", "$ 10"],
   ]) {
     assert.deepEqual(compare(before, after), ["conclusion", "recommendedAction"], before);
   }
   assert.deepEqual(compare("## Limit\n- Wait\n+ Retry\n> Pending\n* 10 days", "Limit Wait Retry Pending 10 days"), []);
   assert.deepEqual(compare("> **10**", "> 10"), []);
+  assert.deepEqual(compare("- API 50\n+ USD rates\n> $ estimates", "API 50 USD rates $ estimates"), []);
 });
 
 test("both M1 message arrays go through the same decoder directly", () => {
