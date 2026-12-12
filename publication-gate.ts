@@ -27,6 +27,7 @@ export function decidePublication(messages: unknown, review: unknown): Publicati
     if (!isRecord(review) || !Array.isArray(review.findings) || review.findings.length > 48) {
       return human("The review is missing or invalid.");
     }
+    if (!sameData(trace.baseline, review.baseline)) return human("The review does not match the trace.");
     if (!changes.length) return human("There are no changed items to verify.");
 
     // The API omits change kind. Restore it from the trace, never from the caller.
@@ -48,7 +49,6 @@ export function decidePublication(messages: unknown, review: unknown): Publicati
       return { decision: "HOLD", reason: `${alerts[0].itemId} contradicts the logged evidence.` };
     }
     if (review.error || replay.length !== review.findings.length) return human("The review contains invalid results.");
-    if (!sameData(trace.baseline, review.baseline)) return human("The review does not match the trace.");
     if (unresolved) return human(`The review has no verified change for ${unresolved}.`);
     for (const finding of findings) {
       if (finding.status !== "verified") return human(`${finding.itemId} — ${finding.issue}`);

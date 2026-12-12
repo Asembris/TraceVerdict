@@ -26,6 +26,22 @@ test("replay the saved reviews, ignoring an empty alerts list when a contradicti
   assert.match(result.reason, /KEP-5471/);
 });
 
+test("a stale Kubernetes contradiction cannot block a corrected final answer", () => {
+  const review = savedReviews.kubernetes.response;
+  const corrected = structuredClone(k35);
+  const final = corrected.find(m => m.message_id === review.baseline.finalMessageId);
+  assert.ok(final && typeof final.content === "string");
+  const answer = JSON.parse(final.content);
+  const feature = answer.findings.find((f: { item_id: string }) => f.item_id === "KEP-5471");
+  feature.conclusion = "Numeric tolerations are Alpha.";
+  feature.recommended_action = "Treat the feature as experimental.";
+  final.content = JSON.stringify(answer);
+
+  const result = decidePublication(corrected, review);
+  assert.equal(result.decision, "HUMAN_REVIEW");
+  assert.match(result.reason, /does not match the trace/);
+});
+
 test("require complete, unique coverage of the recomputed baseline", () => {
   const [a, b] = saved.findings;
   for (const findings of [

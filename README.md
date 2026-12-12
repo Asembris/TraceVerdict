@@ -83,7 +83,9 @@ Each invocation creates a fresh directory. The [publisher](examples/publish.ts) 
 
 **Reuse the policy.** Pass your original message array and the complete `POST /api/review` response to [`decidePublication(messages, review)`](publication-gate.ts). It recomputes the baseline and replays the existing citation, chronology and removal checks. Check `decision` immediately before writing or sending anything.
 
-1. **HOLD** takes priority when any contradiction independently verifies, even if other changes need review.
+A missing or stale baseline sends the answer to **HUMAN_REVIEW** before any verdict can apply.
+
+1. **HOLD** takes priority within a matching review when any contradiction independently verifies, even if other changes need review.
 2. **HUMAN_REVIEW** withholds the answer for invalid input, a mismatched baseline, missing or duplicate results, extra items, insufficient evidence, unverifiable citations or inconsistent alerts. Empty reviews and zero changed items also stop here.
 3. **ALLOW** requires a matching, nonempty baseline and one verified supported correction for every change. Only this outcome returns the `finalMessageId` to publish.
 
