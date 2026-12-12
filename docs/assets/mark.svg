@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144" role="img" aria-labelledby="mt">
+<title id="mt">TraceVerdict mark: a logged line, a highlighted line, and the reviewer's thread between them</title>
+<style>
+.hl{transform-box:fill-box;transform-origin:0 50%;animation:hl 6s cubic-bezier(.2,.7,.2,1) infinite}
+.th{animation:th 6s cubic-bezier(.2,.7,.2,1) infinite}
+@keyframes hl{0%,8%{transform:scale(0,1)}22%,90%{transform:scale(1,1)}96%,100%{transform:scale(0,1)}}
+@keyframes th{0%,24%{stroke-dashoffset:1}40%,90%{stroke-dashoffset:0}96%,100%{stroke-dashoffset:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="144" height="144" rx="32" fill="#172036"/>
+<rect x=".75" y=".75" width="142.5" height="142.5" rx="31.25" fill="none" stroke="#2c3a5c" stroke-width="1.5"/>
+<g transform="translate(30 30) scale(3)" fill="none" stroke-linecap="round">
+<path d="M4 8.5h11.5" stroke="#eef0f5" stroke-width="2.6"/>
+<rect class="hl" x="3" y="15.5" width="22" height="7" rx="1.4" fill="#ffe45c"/>
+<path class="th" pathLength="1" stroke-dasharray="1" d="M17.5 8.5c6.5 0 8 4 4.5 6.5" stroke="#ff6250" stroke-width="2.2"/>
+</g>
+</svg>
