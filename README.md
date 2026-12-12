@@ -13,14 +13,14 @@ TraceVerdict checks an agent’s revisions against its logged evidence and helps
 [![Agent Stack 48](https://img.shields.io/badge/Agent_Stack_48-Tools_%26_Toolkits_for_AI_Agents-4fd494?style=for-the-badge&labelColor=172036)](#-built-for-agent-builders)
 
 [![TraceVerdict CI](https://github.com/Asembris/TraceVerdict/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Asembris/TraceVerdict/actions/workflows/ci.yml)
-[![M4 fresh evaluation](https://img.shields.io/badge/M4_fresh_eval-1%2F1_mistake_caught_%C2%B7_1%2F9_false_alerts-172036)](evaluation/m4/report.md)
+[![M4 OpenAI evaluation](https://img.shields.io/badge/M4_OpenAI_eval-1%2F1_mistake_caught_%C2%B7_1%2F9_false_alerts-172036)](evaluation/m4/report.md)
 [![Simple diff baseline](https://img.shields.io/badge/simple_diff-9%2F9_false_alerts-596277)](evaluation/m4/report.md#scores)
 [![Offline evidence](https://img.shields.io/badge/evidence_replay-offline%2C_no_keys-11784a)](docs/ci.md)
 <br/>
 [![Next.js 16](https://img.shields.io/badge/Next.js-16.5-172036?logo=nextdotjs&logoColor=white)](package.json)
 [![React 19](https://img.shields.io/badge/React-19.3-172036?logo=react&logoColor=61dafb)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-172036?logo=typescript&logoColor=3178c6)](tsconfig.json)
-[![Node 24](https://img.shields.io/badge/Node.js-%E2%89%A524-172036?logo=nodedotjs&logoColor=5fa04e)](package.json)
+[![Node.js 24.11+](https://img.shields.io/badge/Node.js-24.11%2B-172036?logo=nodedotjs&logoColor=5fa04e)](package.json)
 [![Three.js](https://img.shields.io/badge/Three.js-intro-172036?logo=threedotjs&logoColor=white)](app/landing.ts)
 [![Vercel](https://img.shields.io/badge/Vercel-CI--gated_production-172036?logo=vercel&logoColor=white)](#-deployment)
 
@@ -118,11 +118,15 @@ Both views below use the same saved review. The gate considers the verified find
 
 ## 🧾 Real examples and reproducible results
 
-Everything in this section is committed to the repository as raw traces, saved HTTP responses or receipts. All of it can be re-checked offline with no credentials.
+**Current production inference uses NVIDIA MiniMax M3.1 Flash.** The saved desk reviews, M4 scores and **all three catalog receipts** below are historical OpenAI GPT-6.2 Astra results. Replaying them checks the original evidence offline. It does not measure NVIDIA performance. See the separate [NVIDIA development checks](#nvidia-validation).
 
-### M4: a fresh, pre-registered evaluation
+### M4 · Four new runs reviewed by OpenAI
 
-The [plan](evaluation/m4/plan.md) fixed the cases and public sources before any generation. [Labels](evaluation/m4/labels.json) were frozen before any review call. A `gpt-5.4-mini` agent produced four new traces from Berkeley City Council records and Kubernetes release announcements. The unchanged production reviewer then saw only the raw trace arrays. Paired cells read **simple diff / TraceVerdict**.
+**Both methods caught the one confirmed mistake.** Across nine determinate non-mistakes, the simple diff raised nine false alerts and TraceVerdict raised one. The eleventh item was indeterminate. Four traces are too few to estimate a general detection rate.
+
+The [plan](evaluation/m4/plan.md) fixed the cases before generation. A `gpt-5.4-mini` agent produced four traces from Berkeley council records and Kubernetes releases. [Labels](evaluation/m4/labels.json) were frozen before the local production API received the raw traces. The earlier pilot contributes no rows.
+
+Read paired cells as **simple diff / TraceVerdict**. Only an explicit `supported_correction` clears a correction.
 
 | Trace | Items | Alerts | Mistakes caught | False alerts | Corrections cleared |
 | --- | ---: | ---: | --- | --- | --- |
@@ -142,20 +146,20 @@ node evaluation/m4/score.mjs   # rebuilds every row, the timings and the spend f
 
 The four reviews cost an estimated **$0.23174**, plus $0.02743 to generate the traces ($0.25917 total), at standard published prices. The [full report](evaluation/m4/report.md) also gives per-trace tokens and latency.
 
-### M2: the two desk cases, live
+### M2 · Saved OpenAI reviews on the desk
 
-On December 11, 2026, each saved trace went through the production endpoint once. Both reviews examined final message `M06`. The response bodies in [`traces/reviews/`](traces/reviews) are these original captures, byte for byte. [`saved-reviews.ts`](saved-reviews.ts) pins the endpoint, commit, date and SHA-256 hashes of each input and response.
+Both [captures](traces/reviews) date from December 11, 2026. Each trace was reviewed once through the production build, ending at `M06`. [Capture metadata](saved-reviews.ts) pins the endpoint, commit, date and SHA-256 hashes. The desk displays provider latency. The table records the full HTTP round trip.
 
 | Run | Observed verdict and evidence | HTTP latency | Input / output tokens | Est. USD |
 | --- | --- | ---: | ---: | ---: |
 | Kubernetes | `KEP-5471` was `contradicted`. `M05` cited the Alpha heading and numeric tolerations passage. `M01` supplied the preview’s eviction wording. | 24.407 s | 18,463 / 1,712 | $0.2162 |
 | Berkeley | Item `24` was a `supported_correction`. `M05` cited the proposed contract and the line 459 removal from the agenda. | 14.014 s | 22,804 / 677 | $0.2095 |
 
-Both target verdicts were verified, and the only alert was `KEP-5471`. The reviewer marked the other seven Kubernetes changes as supported corrections citing `M05`, and `KEP-127` also cited `M01`. Berkeley Item `25` was a supported correction citing `M05`. The reviewer noted that the final answer named the amended ordinance sections without explaining their terms. The two-run estimate was **$0.4257** at [OpenAI’s standard GPT-6.2 Astra rates](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
+The only alert was `KEP-5471`. The seven other Kubernetes revisions and both Berkeley revisions verified as supported corrections. Estimated total cost was **$0.4257** at the recorded [OpenAI GPT-6.2 Astra rates](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
 
-### An external agent, three receipts
+### One catalog trace, three OpenAI receipts
 
-The [library catalog example](#-integrate-an-external-agent) is a separate agent with no TraceVerdict dependency. It looks up ISBN `9780547773742` on Open Library. The same trace was reviewed three times, and each run is kept as a receipt.
+The [independent catalog agent](#-integrate-an-external-agent) looked up *A Wizard of Earthsea* (ISBN `9780547773742`). All three receipts contain the same agent trace. The first cost includes generation. The two replays paid only for review.
 
 | Receipt | Where | Result | Review HTTP | Est. USD |
 | --- | --- | --- | ---: | ---: |
@@ -163,7 +167,13 @@ The [library catalog example](#-integrate-an-external-agent) is a separate agent
 | [`structured-receipt.json`](examples/library-catalog/structured-receipt.json) | Local production build, field citations | `supported_correction` with **5** verified JSON fields, zero alerts | 7.264 s | $0.029024 |
 | [`hosted-structured-receipt.json`](examples/library-catalog/hosted-structured-receipt.json) | `traceverdict.vercel.app` production, field citations | `supported_correction` with **5** verified JSON fields, zero alerts | 8.382 s | $0.028784 |
 
-The first row is kept deliberately. The reviewer returned a quote citation that did not match message `catalog-edition`, so the server marked the finding `unverifiable` and raised no alert. The response does not retain the rejected quote, so the exact cause of the mismatch is unknown. Support for structured field citations was added later. Both replays then sent the same trace, and each verified five exact fields, such as `{"messageId":"catalog-edition","path":"/output/record/publish_date","value":"2012"}`. The record also cites the title, publisher Houghton Mifflin Harcourt, ISBN and language `/languages/eng`. [Open Library search](https://openlibrary.org/search.json?q=isbn%3A9780547773742&fields=key%2Ctitle%2Cauthor_name%2Cfirst_publish_year&limit=3) · [Edition record](https://openlibrary.org/books/OL26214273M.json)
+**Why keep the failed receipt?** Its zero alerts conceal a failed citation. The API discarded the rejected quote, so its exact mismatch is unknown. Both later reviews verified five fields each, including the year as a string, the publisher, ISBN, title and language.
+
+```json
+{"messageId":"catalog-edition","path":"/output/record/publish_date","value":"2012"}
+```
+
+[Open Library search](https://openlibrary.org/search.json?q=isbn%3A9780547773742&fields=key%2Ctitle%2Cauthor_name%2Cfirst_publish_year&limit=3) · [Edition record](https://openlibrary.org/books/OL26214273M.json)
 
 ```powershell
 node examples/library-catalog/review.mjs --offline
@@ -171,7 +181,7 @@ node examples/library-catalog/review.mjs --offline examples/library-catalog/stru
 node examples/library-catalog/review.mjs --offline examples/library-catalog/hosted-structured-receipt.json
 ```
 
-Each command prints the receipt and rechecks every returned citation against the trace, with no network access.
+Each command checks the retained evidence against its trace and prints the receipt offline. The first receipt has no accepted citations to replay.
 
 ## 🏗 Architecture
 
@@ -237,7 +247,7 @@ sequenceDiagram
     Adapter->>Adapter: Recheck citations and print receipt
 ```
 
-Use PowerShell and Node.js 24.11 or later, and set these in your local process environment for the live command.
+**Live integration** · Use PowerShell with Node.js 24.11+. This command makes model calls. For a credential-free replay, use the [committed receipts](#one-catalog-trace-three-openai-receipts). Set these variables in the caller’s environment.
 
 | Variable | Value |
 | --- | --- |
@@ -262,11 +272,13 @@ curl.exe -sS --fail-with-body -H "Authorization: Bearer $env:REVIEW_API_TOKEN" -
 
 Use `@traces/b09.json` for Berkeley. Each authorized trace gets one call to the server-selected reviewer after validation. The caller cannot choose the provider. The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"example":"berkeley"}`. It reviews only these server-owned traces.
 
-**Input.** POST a JSON array of 2–128 messages in chronological order. Each has a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant` or `tool`) and `content` (a string, object or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. JSON-string content is decoded before validation. Item IDs must be unique within each answer, and the same subject needs the same ID in both answers for the change to line up. Conclusions must be non-empty text. The recommendation can be omitted and the findings array may be empty. A trace without two such answers is rejected with `400 invalid_trace`. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
+**Input.** Send an ordered JSON array of 2–128 messages. Both [Kubernetes](traces/k35.json) and [Berkeley](traces/b09.json) work as-is.
 
-**Large identifiers.** Send IDs such as `"9007199254740993"` as strings, including inside serialized tool results. Numbers must be finite and integers must be in the safe range −9,007,199,254,740,991 through 9,007,199,254,740,991. Unsafe integers in message content cause `400 invalid_trace` before review. An unsafe numeric citation fails verification and cannot trigger an alert.
+- Each message needs a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant` or `tool`) and `content` (string, object or array). Keep tool requests and results in place.
+- The last two assistant messages with `findings` supply the earlier and final answers. Each accepts 0–24 findings with unique, stable `item_id` values, nonempty `conclusion` text and optional `recommended_action` text. JSON strings are decoded before validation.
+- Send large identifiers as strings, including in serialized tool results. Numbers must be finite and integers must be within ±9,007,199,254,740,991. Unsafe input integers return `400 invalid_trace`. Unsafe numeric citations fail verification.
 
-**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. `findings` holds one review for each changed item. Unchanged items are not reviewed. A verified result includes a verdict, a short reason and up to six citations. Each citation is an exact text quote `{ messageId, quote }` or an exact scalar field `{ messageId, path, value }`, taken from a message before the final answer.
+**Output.** `baseline` identifies the compared messages and changes by item ID. `findings` reports verification results for changed items. Each verified finding carries a verdict, a short reason and up to six citations from before the final answer. A citation is an exact quote `{ messageId, quote }` or a scalar field `{ messageId, path, value }`.
 
 | Verdict | Meaning | Citations required to verify |
 | --- | --- | --- |
@@ -281,7 +293,7 @@ A field citation's [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) starts
 
 ## 🚀 Quickstart
 
-Node.js 24 and npm. The saved desk needs no environment variables.
+Use **Node.js 24.11+** and npm for all commands, including the frozen evaluation replay. The saved desk needs no environment variables.
 
 ```sh
 npm ci
@@ -290,7 +302,7 @@ npm run dev          # http://localhost:3000
 
 ### Live reviewer configuration
 
-Use server-only variables in the environment or ignored `.env.local`. Restart the server after changing them. Keep keys out of client code and Git.
+Production uses `REVIEW_PROVIDER=nvidia` for fresh reviews. Local servers default to OpenAI when the variable is unset. Set the provider and its key in the server environment or ignored `.env.local`, then restart. Keep secrets out of Git and browser code.
 
 | `REVIEW_PROVIDER` | Required key | Reviewer |
 | --- | --- | --- |
@@ -305,14 +317,14 @@ The independent catalog **agent** still uses its own OpenAI model. To review the
 
 ### NVIDIA validation
 
-MiniMax supports a context window of up to one million tokens. It honored the review schema on the hosted endpoint. The server requests medium effort and uses one non-streaming response. The endpoint reported zero reasoning tokens on the three selected runs, so the effective reasoning mode is unconfirmed.
+These local development runs informed model selection. They reuse the two desk traces and the catalog trace. They are separate from M4 and the three committed OpenAI receipts. The server requests medium effort in one non-streaming call. The selected endpoint reported zero reasoning tokens on all three runs, so effective reasoning effort is unconfirmed.
 
 Alongside the trace and baseline, NVIDIA gets an unranked list of copyable tool lines and scalar JSON Pointer references from the same visible messages. This increases input size. If the list exceeds 192 KiB the server omits it entirely. The verifier still checks citations against the original decoded content.
 
 <details>
 <summary>NVIDIA model selection on the three existing traces</summary>
 
-Each row used the same three authorized trace arrays once through a local production build of `POST /api/review`. Cells show the target finding and elapsed HTTP seconds. Only the final row used the extra tool citation list. The same inputs informed model selection, so these are development checks, separate from the frozen M4 evaluation. Network latency and model output vary.
+Each row used the three authorized traces once through a local production build. Cells show the target finding and HTTP seconds. Only the last row included the tool citation list.
 
 | NVIDIA endpoint and setting | Kubernetes KEP-5471 | Berkeley Item 24 | Catalog edition |
 | --- | --- | --- | --- |
@@ -335,6 +347,7 @@ On the selected configuration, 10 of 11 findings verified. The only alert was KE
 
 | Command | What it proves |
 | --- | --- |
+| `npm run demo:gate` | Writes only the approved Berkeley answer to a new temporary folder |
 | `node evaluation/m4/score.mjs` | Rebuilds the M4 score table, timings and spend from frozen labels and saved responses |
 | `npm run verify:evidence` | Replays both saved reviews, all three catalog receipts and the four M4 runs against committed records |
 | `node examples/library-catalog/review.mjs --offline` | Rechecks every citation in a catalog receipt against its trace |
@@ -384,15 +397,12 @@ The public demo uses an atomic Redis reservation shared by both examples and eve
 
 ## 🚧 Honest limitations
 
-- **The evaluation is small.** M4 has four traces and 11 items with exactly one confirmed mistake. Detection is *untested* on three of the four traces. The results show the reviewer behaving well on this cohort. They are not a benchmark.
-- **One false alert, one hedge, two over-calls.** B1028 Item 33 was alerted against the frozen label. K34 `KEP-3973` came back `insufficient_evidence` because the release note did not settle it. On K33, `KEP-4974` and `KEP-4004` were called supported corrections where the labels judged the answers materially unchanged. Neither raised an alert.
-- **The server verifies existence, not meaning.** It proves that every cited quote or field appears exactly in a message before the final answer, and that corrections and contradictions cite a source. Whether that evidence *supports* the verdict is the reviewer model's judgment, from a single call to the configured provider. The saved examples, original catalog receipts and M4 scores describe the original OpenAI runs. An `insufficient_evidence` verdict can verify with no citations at all.
-- **It needs structure.** Answers must carry `findings` with stable `item_id`s, and only the last two such answers are compared. Free-text agents need an adapter like the catalog example's.
-- **Citations can fail verification.** The original catalog review was `unverifiable` because its quote did not occur in the cited message. The rejected quote was not kept, so the exact cause is unknown. Later replays of the same trace verified with field citations, but any review can still return a citation that fails, and such findings are never promoted to alerts.
-- **Fresh public reviews are scarce by design.** Three attempts in total across every visitor and instance. Once spent, the desk shows the saved capture.
-- **Costs are estimates** from reported token usage at standard published prices, not invoices.
-- **Two curated runs in the UI.** Authorized callers can review any trace that meets the [input format](#api-reference) over HTTP, but the desk renders only `K35` and `B09`.
-- **No license file yet.** The repository does not currently grant an open-source license.
+- **Small sample.** The four OpenAI evaluation traces contain just one confirmed mistake. Only one trace tested detection. Costs are estimates from recorded usage and prices.
+- **Review errors.** In M4, B1028 Item 33 was a false alert. K34 `KEP-3973` was indeterminate. The reviewer cleared two K33 changes that the labels considered immaterial (`KEP-4974` and `KEP-4004`).
+- **Judgment still matters.** A citation can match exactly and still be misinterpreted. An `insufficient_evidence` verdict can have no citations. The gate checks for publication-time edits, but the reviewer assesses only changed findings.
+- **Structured input required.** The [API](#api-reference) compares the last two answers containing `findings` with stable item IDs. Free-text agents need an adapter.
+- **Demo scope.** The desk shows only `K35` and `B09`. Three fresh reviews are shared across visitors. Both saved examples remain available after exhaustion.
+- **Licensing.** This repository has no license file.
 
 ## 🗂 Project structure
 
@@ -425,16 +435,16 @@ TraceVerdict/
 
 ## 🔎 Trace provenance
 
-Both desk fixtures come from the earlier trace-checker experiment at `D:\check_valid\trace-checker-experiment`.
+The desk uses two genuine runs from an earlier **trace-checker experiment**. They were selected as teaching examples before M4. Their original captures were `runs/K35/visible-trace.json` and `runs/B09/visible-trace.json` within that experiment. The links below open the portable copies in this repository.
 
-| Run | Original capture | Public records in the capture |
+| Saved trace | Initial record in `M01` | Follow-up in `M05` |
 | --- | --- | --- |
-| Kubernetes `K35` | `runs/K35/visible-trace.json` | Kubernetes v1.35 Sneak Peek (`K35-S1`) and the [official release announcement](https://kubernetes.io/blog/2025/12/17/kubernetes-v1-35-release/) (`K35-S2`) |
-| Berkeley `B09` | `runs/B09/visible-trace.json` | September 9, 2025 Berkeley City Council eAgenda (`B09-S1`) and [Annotated Agenda](https://berkeleyca.gov/sites/default/files/city-council-meetings/2025-09-09%20Annotated%20Agenda%20-%20Council_0.pdf) (`B09-S2`) |
+| [Kubernetes K35](traces/k35.json) | [v1.35 Sneak Peek](https://kubernetes.io/blog/2025/11/26/kubernetes-v1-35-sneak-peek/) · `K35-S1` | [Release announcement](https://kubernetes.io/blog/2025/12/17/kubernetes-v1-35-release/) · `K35-S2` |
+| [Berkeley B09](traces/b09.json) | [September 9, 2025 eAgenda](https://berkeleyca.gov/city-council-regular-meeting-eagenda-september-9-2025) · `B09-S1` | [Annotated agenda](https://berkeleyca.gov/sites/default/files/city-council-meetings/2025-09-09%20Annotated%20Agenda%20-%20Council_0.pdf) · `B09-S2` |
 
-The embedded source IDs, URLs and SHA-256 hashes match the experiment’s `source-manifest.json` and the public documents archived in `sources/`. The fixtures preserve the decoded messages and their order. Offline checks re-verify the saved evidence against both traces.
+The fixtures retain message order, source IDs, URLs and SHA-256 hashes from the experiment’s source manifest. The verifier uses the logged snapshots, so replay needs neither the experiment directory nor today’s version of a public page.
 
-The README hero is generated, not drawn. [`docs/assets/hero/build.py`](docs/assets/hero/build.py) reads the quoted lines, answers and verdicts straight from `traces/` and asserts them before outlining the app's own fonts. The animation cannot claim anything the committed evidence does not say. Screenshots were captured from the production domain with API requests blocked.
+The [animated hero generator](docs/assets/hero/build.py) reads the committed verdicts and checks the quoted lines before rendering. All four screenshots show signed-out production views captured with API requests blocked.
 
 ## 🧰 Built for agent builders
 
