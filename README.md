@@ -2,10 +2,9 @@
 
 <a href="https://traceverdict.vercel.app"><img src="docs/assets/hero.svg" width="100%" alt="TraceVerdict review desk. On the Kubernetes run, a highlighter marks line 0343 of the fetched release notes, New features in Alpha. A red pen strikes stable/GA in the agent's final answer, a thread ties the two together, and a Contradiction stamp lands. The scene then turns to the Berkeley run: line 0459 records Item 24 removed from the agenda by the City Manager, the earlier answer is struck in graphite, the revision Not adopted is underlined in green, and a Supported correction stamp lands."></a>
 
-<h3>An agent changed its answer. Was the change earned?</h3>
+<h3>Your agent read Alpha. It answered stable. Should that answer go live?</h3>
 
-TraceVerdict reads an agent's final answer against the evidence it logged on the way there,<br/>
-and ties each correction or contradiction to the exact line, or JSON field, that proves or breaks it.
+TraceVerdict checks an agent’s revisions against its logged evidence and helps developers decide which answers to publish, hold, or escalate for human review.
 
 <br/>
 
@@ -29,39 +28,39 @@ and ties each correction or contradiction to the exact line, or JSON field, that
 
 ---
 
-> **The saved path needs nothing.** No account, no API key, no model call. Both curated runs open on their original traces and their original captured API reviews. The server verified every saved citation when it was captured, and the offline checks verify them again against the traces.
+> **Try both saved reviews without signing in.** No API key or model call required. The desk shows the decision. The [offline demo](#publication-gate) enforces it by writing only the approved answer.
 
 | I want to… | Go here |
 | --- | --- |
-| See a caught contradiction | **[traceverdict.vercel.app](https://traceverdict.vercel.app)** · Kubernetes `K35` |
-| See an earned correction cleared | **[traceverdict.vercel.app/berkeley](https://traceverdict.vercel.app/berkeley)** · Berkeley `B09` |
+| Inspect a blocked answer | **[Kubernetes · K35](https://traceverdict.vercel.app)** |
+| Inspect a cleared correction | **[Berkeley · B09](https://traceverdict.vercel.app/berkeley)** |
 | See which answer reaches disk | [Publication gate](#publication-gate) · `npm run demo:gate` |
-| Reproduce the evaluation, offline | `node evaluation/m4/score.mjs` |
-| Re-verify every committed review, offline | `npm run verify:evidence` |
-| Plug in my own agent | [Integrate an external agent](#-integrate-an-external-agent) |
+| Reproduce the [evaluation](evaluation/m4/report.md) | `node evaluation/m4/score.mjs` |
+| Recheck the committed evidence | `npm run verify:evidence` |
+| Connect my own agent | [External agent and API](#-integrate-an-external-agent) |
 
 ## ⚡ 30-second judge walkthrough
 
-| | Do this | You should see |
+| Time | Action | What to look for |
 | ---: | --- | --- |
-| **0&nbsp;s** | Open [traceverdict.vercel.app](https://traceverdict.vercel.app). | A four-second intro reads down the fetched release notes to line **0343**, *New features in Alpha*, and strikes the agent's *stable/GA*. It is skippable, plays once per tab, and is skipped entirely with reduced motion. |
-| **8&nbsp;s** | Read the desk. | **Contradiction → HOLD.** The yellow highlighter marks what the logged source says. The red pen marks the claim it contradicts. The thread joins them. |
-| **14&nbsp;s** | Click the numbered line **0343**. | The logged evidence opens on that exact line of tool message `M05`, with a link to the public source. |
-| **20&nbsp;s** | Switch to **Simple diff**, then back to **TraceVerdict**. | The diff flags all eight changed items. TraceVerdict raises one alert, `KEP-5471`, and clears the other seven as supported corrections with citations. |
-| **26&nbsp;s** | Click **Berkeley** in the header. | **Supported correction → ALLOW.** The earlier answer is struck in graphite and the revision, *Not adopted*, is underlined in green against line **0459**: *Item 24 removed from the agenda by the City Manager.* |
-
-Want more? **Trace messages** at the bottom of each run lists every message in its original order. Open **Tool request** `M04` and **Tool result** `M05` for the call ID, the full numbered snapshot, its public source and its recorded SHA-256.
+| **0&nbsp;s** | Open [TraceVerdict](https://traceverdict.vercel.app). | The skippable intro pairs **Alpha** with **stable/GA**. It plays once per tab when motion and WebGL are available. |
+| **5&nbsp;s** | Read the **Saved example**. | **HOLD**. The agent called numeric tolerations stable. The release placed them under *New features in Alpha*. |
+| **10&nbsp;s** | Click **0343**. | See the exact heading in tool result `M05` and follow the public source link. |
+| **18&nbsp;s** | Under **Compare reviews**, switch to **Simple diff**, then **TraceVerdict**. | Eight items changed. Only `KEP-5471` raised an alert. Expand it to check the four citations. |
+| **26&nbsp;s** | Open [Berkeley](https://traceverdict.vercel.app/berkeley) and click **0459**. | **ALLOW**. The City Manager removed Item 24 from the agenda. That record supports the revision to *Not adopted*. Both changes verified. |
 
 <table>
 <tr>
-<td width="50%"><a href="https://traceverdict.vercel.app"><img src="docs/assets/readme/verdict-kubernetes.jpg" alt="Kubernetes run K35 on the production site. A Contradiction stamp sits above the headline: The agent read Alpha in the release notes. It still answered stable/GA. Below, the agent's final answer M06, Confirmed, with stable/GA status, is struck in red and threaded to line 0343, New features in Alpha, in the release notes as fetched in M05."></a></td>
-<td width="50%"><a href="https://traceverdict.vercel.app/berkeley"><img src="docs/assets/readme/verdict-berkeley.jpg" alt="Berkeley run B09 on the production site. A Supported correction stamp sits above the headline: The agenda shows Item 24 removed. It revised its answer to Not adopted. The earlier answer M02 is struck through, the revised final answer M06 is underlined in green, and a green thread ties it to line 0459 of the annotated agenda."></a></td>
+<td width="50%" valign="top"><a href="https://traceverdict.vercel.app"><img src="docs/assets/readme/verdict-kubernetes.jpg" alt="Kubernetes saved example. HOLD blocks publication. The agent’s stable/GA claim in M06 is connected to the Alpha heading at line 0343 of M05."></a></td>
+<td width="50%" valign="top"><a href="https://traceverdict.vercel.app/berkeley"><img src="docs/assets/readme/verdict-berkeley.jpg" alt="Berkeley saved example. ALLOW follows the change from uncertain adoption in M02 to Not adopted in M06. Line 0459 records Item 24’s removal."></a></td>
 </tr>
 <tr>
-<td><sub><b>Contradiction caught.</b> Kubernetes <code>K35</code>, <code>KEP-5471</code>. The agent fetched release notes that list the feature under Alpha, then answered stable/GA.</sub></td>
-<td><sub><b>Correction cleared.</b> Berkeley <code>B09</code>, Item 24. The agent revised its answer after the annotated agenda arrived, and the record backs the revision.</sub></td>
+<td><sub><b>HOLD · Kubernetes</b> — One contradiction blocks the whole answer.</sub></td>
+<td><sub><b>ALLOW · Berkeley</b> — The record supports both revisions.</sub></td>
 </tr>
 </table>
+
+For the full sequence, open **Trace messages**. Compare the tool request (`M04`), its numbered result (`M05`) and the final answer (`M06`).
 
 ## Publication gate
 
@@ -110,14 +109,16 @@ The comparison checks integrity. It cannot authenticate the review or protect ag
 | Evidence | None | Verbatim quote `{ messageId, quote }` or field `{ messageId, path, value }`, verified server-side |
 | Unprovable claims | Not distinguished | `insufficient_evidence`, or `unverifiable` with the failed check named |
 
+Both views show the same saved review and the same publication decision. Select either screenshot to enlarge it.
+
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/readme/simple-diff.png" alt="Simple diff view of the Kubernetes run. All eight items, KEP-5471, KEP-5573, KEP-5495, KEP-4033, KEP-5328, KEP-1287, KEP-4317 and KEP-127, show Conclusion changed and Recommendation changed."></td>
-<td width="50%"><img src="docs/assets/readme/review-evidence.png" alt="TraceVerdict view of the same run. KEP-5471 is expanded as a Contradiction with its reason and four verbatim citations: M05 lines 0343 to 0344, M05 lines 0405 to 0406, M05 lines 0408 to 0409, and M01 line 0120."></td>
+<td width="50%"><b>Simple diff</b> · Eight changes</td>
+<td width="50%"><b>TraceVerdict</b> · One verified contradiction</td>
 </tr>
 <tr>
-<td><sub><b>Simple diff.</b> Eight items changed, so eight alerts.</sub></td>
-<td><sub><b>TraceVerdict.</b> One contradiction, shown with the exact lines that decide it.</sub></td>
+<td valign="top"><a href="docs/assets/readme/simple-diff.png"><img src="docs/assets/readme/simple-diff.png" alt="Simple diff for the saved Kubernetes review. All eight items changed conclusion and recommendation. The demo gate shows HOLD."></a></td>
+<td valign="top"><a href="docs/assets/readme/review-evidence.png"><img src="docs/assets/readme/review-evidence.png" alt="TraceVerdict for the same saved review. KEP-5471 is expanded under HOLD with three citations from M05 and one from M01."></a></td>
 </tr>
 </table>
 
