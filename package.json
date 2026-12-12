@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "oxlint --react-plugin --nextjs-plugin --deny-warnings -D react/rules-of-hooks -D react/exhaustive-deps -D typescript/no-explicit-any .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:coverage": "npm test -- --experimental-test-coverage \"--test-coverage-exclude=**/*.test.*\""
+    "test:coverage": "npm test -- --experimental-test-coverage \"--test-coverage-exclude=**/*.test.*\"",
+    "verify:evidence": "node --import ./scripts/offline.mjs --test examples.test.ts saved-reviews.test.ts scripts/verify-evidence.mjs"
   },
   "engines": {
     "node": ">=24"
