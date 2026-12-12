@@ -56,10 +56,11 @@ test("Kubernetes opens on the stable/GA claim and shows the Alpha release eviden
   await expect(page.getByRole("link", { name: "Kubernetes" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Kubernetes Numeric tolerations" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Contradiction", exact: true })).toBeVisible();
+  await expect(page.locator("main .headline")).toHaveText("The agent read Alpha in the release notes. It still answered stable/GA.");
   await expect(page.getByTestId("agent-statement")).toHaveText("Confirmed, with stable/GA status.");
   await expect(page.getByTestId("logged-statement")).toHaveText("New features in Alpha");
-  await expect(page.locator(".motion-toggle")).toBeHidden();
-  expect(await page.locator(".landscape").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(page.getByRole("button", { name: /^0343 New features in Alpha/ })).toBeVisible();
+  expect(await page.locator("main").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   const timelineIds = await page.locator("[data-message-id]").evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute("data-message-id")),
   );
@@ -75,39 +76,51 @@ test("Kubernetes opens on the stable/GA claim and shows the Alpha release eviden
 test.describe("Mobile motion", () => {
   test.use({ reducedMotion: "no-preference", viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("landscape motion can be paused across cases and follows reduced motion", async ({ page }) => {
+  test("the pen marks draw once and follow reduced motion", async ({ page }) => {
     await page.goto("/berkeley");
-    const scene = page.locator(".landscape");
-    const states = () => scene.evaluate((el) =>
-      [...new Set(el.getAnimations({ subtree: true }).map((animation) => animation.playState))],
-    );
-    await expect.poll(states).toEqual(["running"]);
-    await page.getByRole("button", { name: "Pause landscape animation" }).tap();
-    await expect.poll(states).toEqual(["paused"]);
-    await page.getByRole("link", { name: "Kubernetes" }).tap();
-    await page.getByRole("button", { name: "Skip intro" }).tap();
-    await expect.poll(states).toEqual(["paused"]);
-    await page.getByRole("button", { name: "Resume landscape animation" }).tap();
-    await expect.poll(states).toEqual(["running"]);
+    const marks = page.locator("main .pen");
+    await expect(marks).toHaveCount(4);
+    await expect.poll(() => page.locator("main").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    expect(await marks.first().evaluate((el) => getComputedStyle(el).getPropertyValue("--draw").trim())).toBe("1");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(states).toEqual([]);
+    await page.reload();
+    expect(await page.locator("main").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect(page.locator(".thread path")).toHaveAttribute("d", /^M/);
   });
 
   test("the mobile intro lands on the saved contradiction with evidence one tap away", async ({ page }) => {
     let calls = 0;
     await page.route("**/api/review", (route) => { calls++; return route.abort(); });
     await page.goto("/");
-    const intro = page.getByRole("dialog", { name: /stable\/GA.*Alpha/ });
+    const intro = page.getByRole("dialog", { name: /read Alpha.*stable\/GA/ });
     await expect(intro).toBeVisible();
     await expect(intro).toHaveAttribute("data-ready", "true");
     await expect(intro).toBeHidden({ timeout: 6000 });
     await expect(page.getByTestId("agent-statement")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("logged-statement")).toBeInViewport({ ratio: 1 });
-    const inspect = page.getByText("Inspect evidence", { exact: true });
-    await expect(inspect).toBeInViewport({ ratio: 1 });
-    await inspect.tap();
-    await expect(page.getByTestId("evidence-343")).toBeInViewport();
+    const line = page.getByRole("button", { name: /^0343 New features in Alpha/ });
+    await expect(line).toBeInViewport({ ratio: 1 });
+    await line.tap();
+    const logged = page.locator("#evidence-line-0343");
+    await expect(logged).toBeInViewport();
+    await expect(logged).toBeFocused();
+    await expect(logged).toHaveText("0343 New features in Alpha");
     expect(calls).toBe(0);
+  });
+
+  test("at 375 by 667 the claim, the record line and its tap target share the first screen", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/");
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 7000 });
+    await expect(page.getByRole("heading", { name: "Contradiction", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("main .headline")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("main [data-land=claim]")).toBeInViewport({ ratio: 1 });
+    const line = page.getByRole("button", { name: /^0343 New features in Alpha/ });
+    await expect(line).toBeInViewport({ ratio: 1 });
+    expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await line.tap();
+    await expect(page.locator("#evidence-line-0343")).toBeFocused();
   });
 
   test("skipping works immediately and prevents a replay in the same tab", async ({ page }) => {
@@ -137,12 +150,20 @@ test("Berkeley is one click away and shows the earlier uncertainty and Item 24 a
   await expect(page).toHaveURL(/\/berkeley$/);
   await expect(page.getByRole("heading", { name: "Berkeley Item 24 adoption" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Supported correction", exact: true })).toBeVisible();
+  await expect(page.locator("main .headline")).toHaveText("The agenda shows Item 24 removed. It revised its answer to Not adopted.");
+  await expect(page.getByTestId("earlier-statement")).toHaveText(
+    "Proposed for action, but adoption at the meeting is not confirmed in this agenda record.",
+  );
+  await expect(page.getByTestId("earlier-statement").locator("s")).toBeVisible();
   await expect(page.getByTestId("agent-statement")).toContainText("Not adopted as a council decision");
   await expect(page.getByTestId("logged-statement")).toContainText("Item 24 removed from the agenda by the City Manager.");
   await inspectClaim(page, originalRecord(berkeley, "24"), [
     [102, 103],
     [449, 459],
   ]);
+  await page.getByRole("button", { name: /^0459 Action: 42 speakers/ }).click();
+  await expect(page.locator("#evidence-line-0459")).toBeFocused();
+  await expect(page.locator("#evidence-line-0459")).toBeInViewport();
 });
 
 test("saved review and the simple diff are available without a review request", async ({ page }) => {
