@@ -1,9 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-const runs = (page: Page) => page.getByRole("navigation", { name: "Saved runs" });
+import { test } from "./browser-fixture";
 import kubernetes from "./traces/k35.json" with { type: "json" };
 import berkeley from "./traces/b09.json" with { type: "json" };
 import savedKubernetes from "./traces/reviews/k35.json" with { type: "json" };
+
+const runs = (page: Page) => page.getByRole("navigation", { name: "Saved runs" });
 
 test.use({ reducedMotion: "reduce", launchOptions: { args: ["--enable-unsafe-swiftshader"] } });
 
@@ -369,11 +371,7 @@ test("without motion, disclosures toggle instantly", async ({ page }) => {
 });
 
 for (const [route, name] of [["/", "Kubernetes"], ["/berkeley", "Berkeley"]] as const) {
-  test(`the footer opens the ${name} run's own trace without signing in`, async ({ browser }) => {
-    const context = await browser.newContext({ reducedMotion: "reduce" });
-    const page = await context.newPage();
-    const external: string[] = [];
-    page.on("request", (request) => { if (!request.url().startsWith("http://127.0.0.1:3100")) external.push(request.url()); });
+  test(`the footer opens the ${name} run's own trace without signing in`, async ({ page }) => {
     await page.goto(route);
     const link = page.locator("footer").getByRole("link", { name: "View this run’s trace" });
     await expect(link).toHaveAttribute("href", "#trace");
@@ -382,7 +380,5 @@ for (const [route, name] of [["/", "Kubernetes"], ["/berkeley", "Berkeley"]] as 
     await expect(page).toHaveURL(new RegExp(`${route === "/" ? "/" : "/berkeley"}#trace$`));
     await expect(page.getByRole("heading", { name: "Trace messages" })).toBeInViewport();
     await expect(page.locator(`main[data-case="${route === "/" ? "kubernetes" : "berkeley"}"] #trace`)).toBeVisible();
-    expect(external).toEqual([]);
-    await context.close();
   });
 }
