@@ -1,10 +1,15 @@
 import { examples } from "./examples.ts";
 import { demoExample, mayReviewTrace, reservePublicReview, type DemoExample } from "./review-access.ts";
 import { InvalidReview, verdicts, verifyReview } from "./review-findings.ts";
-import { InvalidTrace, isRecord, readReviewTrace } from "./review-trace.ts";
+import type { Evidence } from "./review-evidence.ts";
+import { InvalidTrace, isRecord, readReviewTrace, type ReviewMessage } from "./review-trace.ts";
 import type { ReviewResult } from "./review-result.ts";
 
-const model = "gpt-6.2-astra";
+const reviewers = {
+  openai: { label: "OpenAI", model: "gpt-6.2-astra", url: "https://api.openai.com/v1/responses" },
+  nvidia: { label: "NVIDIA", model: "minimaxai/minimax-m3.1-flash", url: "https://integrate.api.nvidia.com/v1/chat/completions" },
+} as const;
+type Provider = keyof typeof reviewers;
 const maxRequestBytes = 192 * 1024;
 const maxResponseBytes = 256 * 1024;
 const maxOutputTokens = 8_000;
@@ -111,8 +116,67 @@ async function readJson(body: ReadableStream<Uint8Array> | null, limit: number, 
   }
 }
 
-function providerResult(data: unknown) {
-  if (!isRecord(data) || data.status !== "completed" || !Array.isArray(data.output)) {
+// NVIDIA models can merge numbered lines or omit array indices. Supply copyable
+// references as user data only. Never rank them or replace the original trace.
+function toolCitations(messages: ReviewMessage[]) {
+  const refs: Evidence[] = [];
+  let bytes = 0;
+  function add(ref: Evidence) {
+    bytes += Buffer.byteLength(JSON.stringify(ref)) + 1;
+    if (bytes <= maxRequestBytes) refs.push(ref);
+  }
+  function visit(messageId: string, value: ReviewMessage["content"], path: string) {
+    if (bytes > maxRequestBytes) return;
+    if (value !== null && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) {
+        visit(messageId, child, path + "/" + key.replaceAll("~", "~0").replaceAll("/", "~1"));
+      }
+    } else if (typeof value === "string" && (!path || /[\r\n]/.test(value))) {
+      for (const quote of value.split(/[\r\n]+/)) {
+        if (quote.trim() && quote.length <= 600) add({ messageId, quote });
+        if (bytes > maxRequestBytes) return;
+      }
+    } else if (path.length <= 1024) {
+      add({ messageId, path, value });
+    }
+  }
+  for (const message of messages) {
+    if (message.role === "tool") visit(message.message_id, message.content, "");
+  }
+  // Omit the entire optional index if it would exceed the input budget.
+  return bytes <= maxRequestBytes ? refs : undefined;
+}
+
+function reviewBody(provider: Provider, input: string) {
+  const { model } = reviewers[provider];
+  if (provider === "nvidia") {
+    const { type, ...json_schema } = format;
+    return {
+      model,
+      messages: [{ role: "system", content: instructions }, { role: "user", content: input }],
+      max_tokens: maxOutputTokens,
+      reasoning_effort: "medium",
+      stream: false,
+      response_format: { type, json_schema },
+    };
+  }
+  return {
+    model, reasoning: { effort: "medium" }, store: false, max_output_tokens: maxOutputTokens,
+    instructions, input, text: { format },
+  };
+}
+
+function nvidiaText(data: Record<string, unknown>) {
+  const choice = Array.isArray(data.choices) && data.choices.length === 1 ? data.choices[0] : null;
+  if (!isRecord(choice) || choice.finish_reason !== "stop" || !isRecord(choice.message) ||
+      choice.message.role !== "assistant" || choice.message.refusal || typeof choice.message.content !== "string") {
+    throw new ProviderFailure("NVIDIA did not complete the review.");
+  }
+  return choice.message.content;
+}
+
+function openaiText(data: Record<string, unknown>) {
+  if (data.status !== "completed" || !Array.isArray(data.output)) {
     throw new ProviderFailure("OpenAI did not complete the review.");
   }
   const texts: string[] = [];
@@ -126,18 +190,26 @@ function providerResult(data: unknown) {
   }
   if (!texts.length) throw new ProviderFailure("OpenAI returned no review.");
 
+  return texts.join("");
+}
+
+function providerResult(provider: Provider, data: unknown) {
+  const { label, model } = reviewers[provider];
+  if (!isRecord(data) || data.error) throw new ProviderFailure(`${label} returned an invalid response.`);
+  const nvidia = provider === "nvidia";
+  const text = nvidia ? nvidiaText(data) : openaiText(data);
   const usage = isRecord(data.usage) ? data.usage : {};
-  const inputDetails = isRecord(usage.input_tokens_details) ? usage.input_tokens_details : {};
-  const outputDetails = isRecord(usage.output_tokens_details) ? usage.output_tokens_details : {};
+  const inputDetails = nvidia ? usage.prompt_tokens_details : usage.input_tokens_details;
+  const outputDetails = nvidia ? usage.completion_tokens_details : usage.output_tokens_details;
   const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
   return {
-    output: JSON.parse(texts.join("")) as unknown,
-    model: typeof data.model === "string" ? data.model : model,
+    output: JSON.parse(text) as unknown,
+    model: typeof data.model === "string" && data.model.trim() ? data.model : model,
     usage: {
-      inputTokens: count(usage.input_tokens),
-      cachedInputTokens: count(inputDetails.cached_tokens),
-      outputTokens: count(usage.output_tokens),
-      reasoningTokens: count(outputDetails.reasoning_tokens),
+      inputTokens: count(nvidia ? usage.prompt_tokens : usage.input_tokens),
+      cachedInputTokens: isRecord(inputDetails) ? count(inputDetails.cached_tokens) : null,
+      outputTokens: count(nvidia ? usage.completion_tokens : usage.output_tokens),
+      reasoningTokens: isRecord(outputDetails) ? count(outputDetails.reasoning_tokens) : null,
     },
   };
 }
@@ -149,7 +221,9 @@ function errorResponse(status: number, code: string, message: string) {
 export async function handleReview(
   request: Request,
   {
-    apiKey = process.env.OPENAI_API_KEY,
+    provider = process.env.REVIEW_PROVIDER ?? "openai",
+    apiKey: openaiKey = process.env.OPENAI_API_KEY,
+    nvidiaKey = process.env.NVIDIA_API_KEY,
     apiToken = process.env.REVIEW_API_TOKEN,
     fetchProvider = fetch,
     reserveDemo = reservePublicReview,
@@ -181,8 +255,13 @@ export async function handleReview(
     return errorResponse(400, "invalid_trace", message);
   }
 
+  if (provider !== "openai" && provider !== "nvidia") {
+    return errorResponse(503, "provider_unconfigured", "Set REVIEW_PROVIDER to openai or nvidia on the server.");
+  }
+  const { label, url } = reviewers[provider];
+  const apiKey = provider === "nvidia" ? nvidiaKey : openaiKey;
   if (!apiKey?.trim()) {
-    return errorResponse(503, "provider_unconfigured", "Set OPENAI_API_KEY on the server to enable reviews.");
+    return errorResponse(503, "provider_unconfigured", `Set ${provider.toUpperCase()}_API_KEY on the server to enable reviews.`);
   }
   if (example) {
     try {
@@ -196,41 +275,37 @@ export async function handleReview(
   }
   try {
     const finalIndex = trace.messages.findIndex((message) => message.message_id === trace.baseline.finalMessageId);
+    const visible = trace.messages.slice(0, finalIndex + 1);
+    const input = JSON.stringify({
+      trace: visible,
+      baseline: trace.baseline,
+      toolCitations: provider === "nvidia" ? toolCitations(visible) : undefined,
+    });
     const started = performance.now();
-    const response = await fetchProvider("https://api.openai.com/v1/responses", {
+    const response = await fetchProvider(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       redirect: "error",
       signal,
-      body: JSON.stringify({
-        model,
-        reasoning: { effort: "medium" },
-        store: false,
-        max_output_tokens: maxOutputTokens,
-        instructions,
-        input: JSON.stringify({
-          trace: trace.messages.slice(0, finalIndex + 1),
-          baseline: trace.baseline,
-        }),
-        text: { format },
-      }),
+      body: JSON.stringify(reviewBody(provider, input)),
     });
     if (!response.ok) {
       void response.body?.cancel().catch(() => {});
-      throw new ProviderFailure(`OpenAI rejected the review request (HTTP ${response.status}).`);
+      if (response.status === 429) throw new ProviderFailure(`${label} rate limit reached. Try again later.`);
+      throw new ProviderFailure(`${label} rejected the review request (HTTP ${response.status}).`);
     }
-    const result = providerResult(await readJson(response.body, maxResponseBytes, signal));
+    const result = providerResult(provider, await readJson(response.body, maxResponseBytes, signal));
     const { findings, alerts } = verifyReview(trace, result.output);
     return Response.json({
       baseline: trace.baseline,
       findings,
       alerts,
-      provider: { model: result.model, latencyMs: Math.round(performance.now() - started), usage: result.usage },
+      provider: { name: provider, model: result.model, latencyMs: Math.round(performance.now() - started), usage: result.usage },
     } satisfies ReviewResult);
   } catch (error) {
     if (signal.aborted) return timeout();
     const message = error instanceof ProviderFailure || error instanceof InvalidReview
-      ? error.message : "OpenAI did not return a usable review.";
+      ? error.message : `${label} did not return a usable review.`;
     return errorResponse(502, "provider_failure", message);
   }
 }

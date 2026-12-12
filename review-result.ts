@@ -6,6 +6,8 @@ export type ReviewResult = {
   findings: ReviewedFinding[];
   alerts: ReviewedFinding[];
   provider: {
+    // Historical OpenAI responses predate provider selection.
+    name?: "openai" | "nvidia";
     model: string;
     latencyMs: number;
     usage: {

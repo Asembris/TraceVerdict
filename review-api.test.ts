@@ -6,7 +6,7 @@ import { reservePublicReview } from "./review-access.ts";
 
 const apiToken = "test-review-token";
 function handleReview(input: Request, options: NonNullable<Parameters<typeof reviewRequest>[1]>) {
-  return reviewRequest(input, { apiToken, ...options });
+  return reviewRequest(input, { apiToken, provider: "openai", ...options });
 }
 
 const earlier = { item_id: "A", conclusion: 'The record says "pending".' };
@@ -77,8 +77,156 @@ test("the handler sends one bounded tool-free review and returns a verified remo
     itemId: "A", finalMessageId: "final", status: "verified",
     verdict: removal.verdict, reason: removal.reason, evidence: removal.evidence,
   }]);
+  assert.equal(body.provider.name, "openai");
   assert.equal(body.provider.usage.inputTokens, 200);
   assert.deepEqual(body.alerts, []);
+});
+
+const nvidia = { provider: "nvidia", nvidiaKey: "test-nvidia", apiKey: "unused" };
+function chat(content: string, finish = "stop") {
+  return Response.json({
+    model: "served-model",
+    choices: [{ finish_reason: finish, message: { role: "assistant", content, reasoning_content: "private" } }],
+    usage: { prompt_tokens: 101, completion_tokens: 44, prompt_tokens_details: { cached_tokens: 12 },
+      completion_tokens_details: { reasoning_tokens: 11 } },
+  });
+}
+
+test("NVIDIA sends the same bounded trace, instructions and schema and reports actual usage", async () => {
+  const messages = [...trace, { message_id: "late", role: "tool", content: "late evidence" }];
+  let openaiBody = "";
+  await handleReview(request(messages), {
+    apiKey: "test", fetchProvider: async (_, options) => {
+      openaiBody = String(options?.body);
+      return completion([removal]);
+    },
+  });
+  let calls = 0;
+  const response = await handleReview(request(messages), {
+    ...nvidia,
+    fetchProvider: async (url, options) => {
+      calls++;
+      assert.equal(url, "https://integrate.api.nvidia.com/v1/chat/completions");
+      assert.equal(new Headers(options?.headers).get("Authorization"), "Bearer test-nvidia");
+      assert.equal(options?.redirect, "error");
+      const body = JSON.parse(String(options?.body));
+      assert.equal(body.model, "minimaxai/minimax-m3.1-flash");
+      assert.equal(body.reasoning_effort, "medium");
+      assert.equal(body.stream, false);
+      assert.equal(body.tools, undefined);
+      assert.equal(body.max_tokens, 8000);
+      const openai = JSON.parse(openaiBody);
+      assert.equal(body.messages.length, 2);
+      assert.deepEqual(body.messages[0], { role: "system", content: openai.instructions });
+      assert.equal(body.messages[1].role, "user");
+      const { toolCitations, ...input } = JSON.parse(body.messages[1].content);
+      assert.deepEqual(input, JSON.parse(openai.input));
+      assert.deepEqual(toolCitations, [{ messageId: "record", path: "/output/text", value: 'It says "Alpha".' }]);
+      assert.doesNotMatch(body.messages[1].content, /late evidence/);
+      const { type, ...json_schema } = openai.text.format;
+      assert.deepEqual(body.response_format, { type, json_schema });
+      return chat(JSON.stringify({ findings: [removal] }));
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.findings[0].status, "verified");
+  assert.equal(body.provider.name, "nvidia");
+  assert.equal(body.provider.model, "served-model");
+  assert.deepEqual(body.provider.usage, { inputTokens: 101, cachedInputTokens: 12, outputTokens: 44, reasoningTokens: 11 });
+  assert.doesNotMatch(JSON.stringify(body), /private|test-nvidia/);
+});
+
+test("the NVIDIA copy hints preserve exact tool lines and typed fields and omit oversized indexes", async () => {
+  const content = { "a/b~c": [null, false, 12, "12"], note: "004 One\r\n005 Two" };
+  for (const oversized of [false, true]) {
+    const messages = [trace[0], { ...trace[1], content: oversized ? { entries: Array(5000).fill(1) } : content }, trace[2]];
+    let sent = "";
+    const response = await handleReview(request(messages), {
+      ...nvidia,
+      fetchProvider: async (_, options) => {
+        sent = JSON.parse(String(options?.body)).messages[1].content;
+        return chat(JSON.stringify({ findings: [removal] }));
+      },
+    });
+    assert.equal(response.status, 200);
+    const payload = JSON.parse(sent);
+    assert.deepEqual(payload.trace, messages);
+    assert.deepEqual(payload.toolCitations, oversized ? undefined : [
+      ...[null, false, 12, "12"].map((value, i) => ({ messageId: "record", path: "/a~1b~0c/" + i, value })),
+      { messageId: "record", quote: "004 One" }, { messageId: "record", quote: "005 Two" },
+    ]);
+  }
+});
+
+test("NVIDIA cannot alert on an invented quote, incorrect field or unavailable message", async () => {
+  const messages = [...trace, { message_id: "late", role: "tool", content: "late evidence" }];
+  for (const ref of [
+    { messageId: "record", quote: "Beta" },
+    { messageId: "record", path: "/output/text", value: "Beta" },
+    { messageId: "late", quote: "late evidence" },
+  ]) {
+    const finding = { ...removal, verdict: "contradicted", evidence: [...removal.evidence, ref] };
+    const response = await handleReview(request(messages), {
+      ...nvidia, fetchProvider: async () => chat(JSON.stringify({ findings: [finding] })),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.findings[0].status, "unverifiable");
+    assert.deepEqual(body.alerts, []);
+  }
+});
+
+test("invalid provider settings fail before quota and NVIDIA cannot bypass the shared budget", async () => {
+  let calls = 0;
+  let reservations = 0;
+  for (const [options, code] of [
+    [{ ...nvidia, provider: "other" }, "provider_unconfigured"],
+    [{ ...nvidia, nvidiaKey: "" }, "provider_unconfigured"],
+    [{ ...nvidia, provider: "openai", apiKey: "" }, "provider_unconfigured"],
+    [nvidia, "demo_limit_reached"],
+  ] as const) {
+    const response = await handleReview(request({ example: "kubernetes" }, false), {
+      ...options,
+      reserveDemo: async () => { reservations++; return false; },
+      fetchProvider: async () => { calls++; return completion([]); },
+    });
+    assert.equal((await response.json()).error.code, code);
+  }
+  assert.equal(calls, 0);
+  assert.equal(reservations, 1);
+});
+
+test("NVIDIA failures are bounded, sanitized and never trigger a fallback", async () => {
+  const providers: [typeof fetch, number, RegExp][] = [
+    [async () => new Response("private", { status: 429 }), 502, /rate limit/],
+    [async () => new Response("private", { status: 503 }), 502, /HTTP 503/],
+    [async () => { throw new Error("private"); }, 502, /usable review/],
+    [async () => chat('{"findings":[]}', "length"), 502, /complete/],
+    [async () => chat("private"), 502, /usable review/],
+    [async () => chat("{}"), 502, /findings array/],
+    [async () => Response.json({ choices: [] }), 502, /complete/],
+    [async () => chat("x".repeat(256 * 1024)), 502, /usable review/],
+    [async (_, options) => {
+      await setTimeout(10_000, undefined, { signal: options?.signal ?? undefined });
+      return chat("{}");
+    }, 504, /deadline/],
+  ];
+  for (const [send, status, message] of providers) {
+    let calls = 0;
+    const response = await handleReview(request(trace), {
+      ...nvidia, timeoutMs: status === 504 ? 50 : 120_000,
+      fetchProvider: async (...args) => { calls++; return send(...args); },
+    });
+    assert.equal(calls, 1);
+    assert.equal(response.status, status);
+    const body = await response.json();
+    assert.equal(body.error.code, status === 504 ? "review_timeout" : "provider_failure");
+    assert.match(body.error.message, message);
+    assert.doesNotMatch(body.error.message, /private/);
+    assert.equal(body.findings, undefined);
+  }
 });
 
 test("the provider payload ends with the selected final answer", async () => {
