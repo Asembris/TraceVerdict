@@ -96,6 +96,7 @@ export async function connectReview({ baseUrl, shareUrl, token, request = fetch 
 
 function startAgent() {
   const env = { ...process.env };
+  delete env.NVIDIA_API_KEY;
   delete env.REVIEW_API_TOKEN;
   delete env.TRACEVERDICT_PREVIEW_URL;
   delete env.TRACEVERDICT_URL;
@@ -107,6 +108,17 @@ function startAgent() {
     throw new Error(`Standalone catalog agent failed. ${child.stderr?.trim() || child.error?.code || "No capture was returned."}`);
   }
   return JSON.parse(child.stdout);
+}
+
+// The recorded rates apply only to Astra. Unknown spend must not be reported as zero.
+export function estimateReviewUsd(provider) {
+  if ((provider.name ?? "openai") !== "openai" || provider.model !== "gpt-6.2-astra") return null;
+  const { inputTokens, cachedInputTokens, outputTokens } = provider.usage;
+  const cached = cachedInputTokens ?? 0;
+  if (!Number.isInteger(inputTokens) || !Number.isInteger(outputTokens)) {
+    throw new Error("The review has no metered token usage.");
+  }
+  return ((inputTokens - cached) * 8 + cached * 0.4 + outputTokens * 40) / 1_000_000;
 }
 
 async function live(config) {
@@ -131,18 +143,13 @@ async function live(config) {
     throw new Error(`TraceVerdict review failed (HTTP ${response.status}${review?.error?.code ? `, ${review.error.code}` : ""}).`);
   }
   const verified = verifyCitations(trace, review);
-  const { inputTokens, cachedInputTokens, outputTokens } = review.provider.usage;
-  const cached = cachedInputTokens ?? 0;
-  if (!Number.isInteger(inputTokens) || !Number.isInteger(outputTokens)) {
-    throw new Error("The review has no metered token usage.");
-  }
-  const reviewUsd = ((inputTokens - cached) * 8 + cached * 0.4 + outputTokens * 40) / 1_000_000;
+  const reviewUsd = estimateReviewUsd(review.provider);
   return {
     format: "traceverdict-catalog-receipt/1", capturedAt: new Date().toISOString(),
     target: client.target, endpoint: client.endpoint, task: run.task, isbn: run.isbn,
     sources: run.sources, trace, review, agentCalls: run.calls,
     latencyMs: { agent: agentMs, reviewHttp: reviewHttpMs, reviewProvider: review.provider.latencyMs },
-    estimatedUsd: { agent: agentUsd, review: reviewUsd, total: agentUsd + reviewUsd }, ...verified,
+    estimatedUsd: { agent: agentUsd, review: reviewUsd, total: reviewUsd === null ? null : agentUsd + reviewUsd }, ...verified,
   };
 }
 
