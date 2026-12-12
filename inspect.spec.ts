@@ -290,26 +290,35 @@ test.describe("Chrome motion", () => {
     const full = await drawer.evaluate((el) => el.getBoundingClientRect().height);
     expect(full).toBeGreaterThan(200);
 
-    await toggle.click();
-    await expect.poll(() => drawer.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(full - 20);
-    // Record every rendered frame from just before the reopen until the drawer settles.
-    const midway = await drawer.evaluate((el) => {
-      const frames: number[] = [];
-      (window as unknown as { frames_: number[] }).frames_ = frames;
-      const sample = () => {
-        frames.push(el.getBoundingClientRect().height);
-        if (frames.length < 120) requestAnimationFrame(sample);
-      };
-      requestAnimationFrame(sample);
-      return el.getBoundingClientRect().height;
+    // Close, then reopen part-way through the close, all inside the page so runner speed cannot
+    // shift the moment of the reopen. Record the height at that moment and on every frame after it.
+    const { midway, after } = await drawer.evaluate(async (el) => {
+      const button = document.querySelector<HTMLButtonElement>('[aria-controls="evidence"]')!;
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const start = el.getBoundingClientRect().height;
+      button.click();
+      let height = start;
+      for (let i = 0; i < 120 && height > start * .6; i++) {
+        await frame();
+        height = el.getBoundingClientRect().height;
+      }
+      if ((el as HTMLElement).hidden) throw new Error("The drawer finished closing before it could be reopened.");
+      const midway = el.getBoundingClientRect().height;
+      button.click();
+      const after: number[] = [];
+      for (let i = 0; i < 90; i++) {
+        await frame();
+        after.push(el.getBoundingClientRect().height);
+        if (!el.getAnimations().length) break;
+      }
+      return { midway, after };
     });
     expect(midway).toBeGreaterThan(20);
-    await toggle.click();
+    expect(midway).toBeLessThan(full - 20);
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // A reset would show a frame near zero; resuming never drops below where the close had reached.
+    expect(Math.min(...after)).toBeGreaterThanOrEqual(midway - 1);
     await expect.poll(() => drawer.evaluate((el) => el.getAnimations().length), { timeout: 3000 }).toBe(0);
-    const frames = await page.evaluate(() => (window as unknown as { frames_: number[] }).frames_);
-    // No frame may drop back towards zero: the reopen starts where the close had reached.
-    expect(Math.min(...frames)).toBeGreaterThan(midway * .8);
     await expect(drawer).toBeVisible();
     expect(Math.abs(await drawer.evaluate((el) => el.getBoundingClientRect().height) - full)).toBeLessThan(2);
     await expect(page.getByTestId("evidence-343")).toBeVisible();
