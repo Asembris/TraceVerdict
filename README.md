@@ -100,9 +100,15 @@ A removal quotes the earlier finding and identifies the final message examined. 
 
 The endpoint limits request bodies to 192 KiB, model output to 8,000 tokens, and the request to 120 seconds. Invalid input and provider failures return a non-2xx status and an `error` object with a code and message.
 
-### Vercel preview
+### Vercel deployments
 
-Set `OPENAI_API_KEY` and `REVIEW_API_TOKEN` as Preview secrets. Connect a free Upstash Redis resource to Preview using `KV_REST_API_URL` and `KV_REST_API_TOKEN` (the `UPSTASH_REDIS_REST_*` equivalents also work). Keep the same Redis resource across preview redeployments to retain the shared limit. Deploy the feature branch as a Preview and allow signed-out access to the dedicated judge project.
+The Hobby project `traceverdict` uses Vercel’s GitHub integration for `Asembris/TraceVerdict`. A feature-branch push creates a protected preview. A push to `main` starts a production build alongside [GitHub Actions](.github/workflows/ci.yml). Vercel assigns [traceverdict.vercel.app](https://traceverdict.vercel.app) only after the build succeeds and GitHub’s **CI gate** passes for that commit.
+
+- In Vercel, keep Git access to the repository, production branch `main`, automatic production domain assignment and the [Deployment Check](https://vercel.com/docs/deployment-checks) for GitHub check name `CI gate` (production only, block domain assignment, 30-minute timeout). Update the check if the job is renamed. These settings live on the project.
+- Vercel is the sole deployer. Avoid parallel deploy hooks, CLI releases and Actions deploy steps. If promotion stalls, compare the deployment SHA with the `main` push run and inspect the check before retrying.
+- Keep `OPENAI_API_KEY`, `REVIEW_API_TOKEN` and the existing Upstash connection in Vercel (`KV_REST_API_URL` and `KV_REST_API_TOKEN` or their `UPSTASH_REDIS_REST_*` equivalents). Reuse the Redis resource and quota key across releases. No deployment token is needed in GitHub.
+
+After a release, run `npm ci`, `npx playwright install --only-shell chromium` and `npm run test:production` from the repository root. This opt-in check opens the public site signed out at desktop and phone sizes. It exercises the intro, both saved verdicts, evidence and footer navigation with API requests blocked. The [CI suite](docs/ci.md) continues to use a local server.
 
 ### M2 live verification
 
