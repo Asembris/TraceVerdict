@@ -312,3 +312,22 @@ test("without motion, disclosures toggle instantly", async ({ page }) => {
   await expect(row).toHaveAttribute("open", "");
   expect(await row.evaluate((el) => el.getAnimations().length)).toBe(0);
 });
+
+for (const [route, name] of [["/", "Kubernetes"], ["/berkeley", "Berkeley"]] as const) {
+  test(`the footer opens the ${name} run's own trace without signing in`, async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    const external: string[] = [];
+    page.on("request", (request) => { if (!request.url().startsWith("http://127.0.0.1:3100")) external.push(request.url()); });
+    await page.goto(route);
+    const link = page.locator("footer").getByRole("link", { name: "View this run’s trace" });
+    await expect(link).toHaveAttribute("href", "#trace");
+    await expect(link).not.toHaveAttribute("target");
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${route === "/" ? "/" : "/berkeley"}#trace$`));
+    await expect(page.getByRole("heading", { name: "Trace messages" })).toBeInViewport();
+    await expect(page.locator(`main[data-case="${route === "/" ? "kubernetes" : "berkeley"}"] #trace`)).toBeVisible();
+    expect(external).toEqual([]);
+    await context.close();
+  });
+}

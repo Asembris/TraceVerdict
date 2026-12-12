@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { BrandMark } from "./brand";
 import { BackToTop, Reveal } from "./footer-motion";
 import type { CaseLink } from "./site-header";
@@ -61,8 +61,9 @@ export function SiteFooter({ cases, provenance }: { cases: (CaseLink & { run: st
             <div><dt>Reviewer</dt><dd><code>{provenance.model}</code></dd></div>
             <div><dt>Commit</dt><dd><code>{provenance.commit.slice(0, 7)}</code></dd></div>
           </dl>
-          <a className="colophon-repo" href="https://github.com/Asembris/TraceVerdict" target="_blank" rel="noreferrer">
-            Source, traces and receipts<ArrowUpRight aria-hidden="true" />
+          {/* Each case page carries its own trace, so this opens the run being viewed, with no sign-in. */}
+          <a className="colophon-repo" href="#trace">
+            View this run’s trace<ArrowUp aria-hidden="true" />
           </a>
         </div>
       </div>

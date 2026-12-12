@@ -284,7 +284,7 @@ li summary { transition: background-color .2s ease; }
 }
 .colophon-repo:hover { text-decoration-color: var(--highlighter); }
 .colophon-repo svg { width: .95rem; height: .95rem; transition: translate .35s var(--spring); }
-.colophon-repo:hover svg { translate: 2px -2px; }
+.colophon-repo:hover svg { translate: 0 -2px; }
 
 /* The signature: a wordmark across the plate, "Verdict" highlighted, a pen stroke under it. */
 .colophon-sign { position: relative; margin-top: clamp(3.5rem, 8vw, 6.5rem); user-select: none; }
