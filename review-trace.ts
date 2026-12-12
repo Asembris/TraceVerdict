@@ -13,6 +13,10 @@ const roles: readonly Role[] = ["system", "developer", "user", "assistant", "too
 const maxMessages = 128;
 const maxFindings = 24;
 
+export function isSafeJsonNumber(value: number) {
+  return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value));
+}
+
 function parseContainer(text: string): unknown {
   const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*$/i.exec(text);
   const candidate = (fenced?.[1] ?? text).trim();
@@ -37,6 +41,10 @@ export function decodeContent(value: unknown, depth = 0, unpack = true): Json {
       if (suffix !== undefined) return [value.slice(0, separator.index), decodeContent(suffix, depth + 1, false)];
     }
   }
+  if (typeof value === "number" && !isSafeJsonNumber(value)) {
+    throw new InvalidTrace("Use finite numbers and safe integers. Send large identifiers as strings.");
+  }
+
   if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
     return value;
   }

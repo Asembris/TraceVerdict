@@ -124,6 +124,25 @@ test("a reported disappearance of a surviving item and an invalid quote are surf
   }
 });
 
+test("unsafe integers in raw or decoded messages fail before any provider request", async () => {
+  let calls = 0;
+  const encoded = '{"ids":[9007199254740993]}';
+  for (const content of [
+    { ids: [Number.MAX_SAFE_INTEGER + 1] }, { ids: [Number.MIN_SAFE_INTEGER - 1] },
+    encoded, { output: encoded }, { arguments: encoded }, "Task\n\n" + encoded,
+    "```json\n" + encoded + "\n```", { output: '{"id":1e400}' },
+  ]) {
+    const response = await handleReview(request([trace[0], { ...trace[1], content }, trace[2]]), {
+      apiKey: "test-key", fetchProvider: async () => { calls++; return completion([removal]); },
+    });
+    assert.equal(response.status, 400);
+    const { error } = await response.json();
+    assert.equal(error.code, "invalid_trace");
+    assert.match(error.message, /strings/i);
+  }
+  assert.equal(calls, 0);
+});
+
 test("invalid, oversized and unconfigured requests do not call OpenAI", async () => {
   const fetchProvider: typeof fetch = async () => assert.fail("Unexpected provider request");
   const cases = [
