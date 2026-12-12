@@ -35,6 +35,7 @@ and ties each correction or contradiction to the exact line, or JSON field, that
 | --- | --- |
 | See a caught contradiction | **[traceverdict.vercel.app](https://traceverdict.vercel.app)** · Kubernetes `K35` |
 | See an earned correction cleared | **[traceverdict.vercel.app/berkeley](https://traceverdict.vercel.app/berkeley)** · Berkeley `B09` |
+| See which answer reaches disk | [Publication gate](#publication-gate) · `npm run demo:gate` |
 | Reproduce the evaluation, offline | `node evaluation/m4/score.mjs` |
 | Re-verify every committed review, offline | `npm run verify:evidence` |
 | Plug in my own agent | [Integrate an external agent](#-integrate-an-external-agent) |
@@ -44,10 +45,10 @@ and ties each correction or contradiction to the exact line, or JSON field, that
 | | Do this | You should see |
 | ---: | --- | --- |
 | **0&nbsp;s** | Open [traceverdict.vercel.app](https://traceverdict.vercel.app). | A four-second intro reads down the fetched release notes to line **0343**, *New features in Alpha*, and strikes the agent's *stable/GA*. It is skippable, plays once per tab, and is skipped entirely with reduced motion. |
-| **8&nbsp;s** | Read the desk. | **Contradiction.** The yellow highlighter marks what the logged source says. The red pen marks the claim it contradicts. The thread joins them. |
+| **8&nbsp;s** | Read the desk. | **Contradiction → HOLD.** The yellow highlighter marks what the logged source says. The red pen marks the claim it contradicts. The thread joins them. |
 | **14&nbsp;s** | Click the numbered line **0343**. | The logged evidence opens on that exact line of tool message `M05`, with a link to the public source. |
 | **20&nbsp;s** | Switch to **Simple diff**, then back to **TraceVerdict**. | The diff flags all eight changed items. TraceVerdict raises one alert, `KEP-5471`, and clears the other seven as supported corrections with citations. |
-| **26&nbsp;s** | Click **Berkeley** in the header. | **Supported correction.** The earlier answer is struck in graphite and the revision, *Not adopted*, is underlined in green against line **0459**: *Item 24 removed from the agenda by the City Manager.* |
+| **26&nbsp;s** | Click **Berkeley** in the header. | **Supported correction → ALLOW.** The earlier answer is struck in graphite and the revision, *Not adopted*, is underlined in green against line **0459**: *Item 24 removed from the agenda by the City Manager.* |
 
 Want more? **Trace messages** at the bottom of each run lists every message in its original order. Open **Tool request** `M04` and **Tool result** `M05` for the call ID, the full numbered snapshot, its public source and its recorded SHA-256.
 
@@ -61,6 +62,32 @@ Want more? **Trace messages** at the bottom of each run lists every message in i
 <td><sub><b>Correction cleared.</b> Berkeley <code>B09</code>, Item 24. The agent revised its answer after the annotated agenda arrived, and the record backs the revision.</sub></td>
 </tr>
 </table>
+
+## Publication gate
+
+**Would the answer leave the agent?** On the desk, follow **Demo policy** under the headline and open **How the gate works**. The headline stays with the saved example. The gate under **Compare reviews** follows the selected saved or fresh result across both views. The page displays a decision only.
+
+Run the actual file publisher from the repository root with Node.js 24 and npm. The command disables network fetch and needs no credentials.
+
+```powershell
+npm run demo:gate
+```
+
+| Input | Decision | Local effect |
+| --- | --- | --- |
+| Kubernetes K35 | `HOLD` | No file. KEP-5471 contradicts the Alpha heading despite seven supported corrections. |
+| Berkeley B09 | `ALLOW` | Both changes verify. Open `berkeley.json` in the printed temporary folder to see the exact final answer from `M06`. |
+| Berkeley with one cited character changed | `HUMAN_REVIEW` | No file. The demo changes 42 to 43 speakers on line 0459 of a copy of `M05`. The unchanged review still has zero alerts, but its quote fails verification. |
+
+Each invocation creates a fresh directory. The [publisher](examples/publish.ts) writes only the approved final message and refuses to overwrite a file. All three runs use the original saved reviews and leave the fixtures untouched.
+
+**Reuse the policy.** Pass your original message array and the complete `POST /api/review` response to [`decidePublication(messages, review)`](publication-gate.ts). It recomputes the baseline and replays the existing citation, chronology and removal checks. Check `decision` immediately before writing or sending anything.
+
+1. **HOLD** takes priority when any contradiction independently verifies, even if other changes need review.
+2. **HUMAN_REVIEW** withholds the answer for invalid input, a mismatched baseline, missing or duplicate results, extra items, insufficient evidence, unverifiable citations or inconsistent alerts. Empty reviews and zero changed items also stop here.
+3. **ALLOW** requires a matching, nonempty baseline and one verified supported correction for every change. Only this outcome returns the `finalMessageId` to publish.
+
+This policy trusts the supplied trace and the reviewer's interpretation. It checks cited text and typed values against the log, but cannot authenticate the log, judge whether a real quote justifies the conclusion, or catch mistakes in unchanged items. No external publisher or human review queue is connected.
 
 ## 💡 Problem, solution, difference
 
