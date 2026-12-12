@@ -1,0 +1,199 @@
+name: TraceVerdict CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  NO_COLOR: "1"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - &install
+        run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: echo "Oxlint passed including React hooks, Next.js and TypeScript checks." >> "$GITHUB_STEP_SUMMARY"
+
+  types:
+    name: Type check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - run: npm run typecheck
+      - run: echo "Generated Next.js routes and checked the app, API and test types." >> "$GITHUB_STEP_SUMMARY"
+
+  # These two suites run directly on Node, with no dependency install.
+  unit:
+    name: Unit tests and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - &runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm run test:coverage 2>&1 | tee unit.log
+      - name: Summarize Node tests and V8 coverage
+        if: always()
+        run: |
+          {
+            echo '### Unit tests and coverage of loaded modules'
+            echo '~~~text'
+            sed -n '/tests [0-9]/,$p' unit.log
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - &diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.job }}-diagnostics
+          path: ${{ github.job }}.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  evidence:
+    name: Offline evidence and evaluation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *runtime
+      - run: npm run verify:evidence 2>&1 | tee evidence.log
+      - name: Summarize saved reviews, receipts and M4 replay
+        if: always()
+        run: |
+          {
+            echo '### Evidence replay'
+            echo '~~~text'
+            head -40 evidence.log
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - *diagnostics
+
+  production:
+    name: Production build, E2E and accessibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - name: Build once for both Playwright workers
+        run: npm run build 2>&1 | tee build.log
+      - name: Cache Chromium headless shell
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npx --no-install playwright install --only-shell chromium
+      - name: Exercise the saved paths, mocked reviews and keyboard and axe checks
+        run: npm run test:browser 2>&1 | tee browser.log
+      - name: Summarize production routes and browser results
+        if: always()
+        run: |
+          {
+            echo '### Production and Chromium'
+            echo '~~~text'
+            if [[ -f build.log ]]; then tail -16 build.log; fi
+            if [[ -f browser.log ]]; then tail -30 browser.log; fi
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain build logs and Playwright report with traces and axe findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-diagnostics
+          path: |
+            build.log
+            browser.log
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *runtime
+      - run: npm audit --audit-level=high 2>&1 | tee dependencies.log
+      - name: Report advisories
+        if: always()
+        run: |
+          {
+            echo '### npm audit including development dependencies'
+            echo '~~~text'
+            tail -15 dependencies.log
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - *diagnostics
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      VERSION: "8.30.1"
+      SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify Gitleaks and scan all fetched history
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          echo "Gitleaks $VERSION · $(git rev-list --all --count) reachable commits" >> "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/gitleaks" git . --log-opts=--all --redact --no-banner --verbose
+
+  gate:
+    name: CI gate
+    needs: [lint, types, unit, evidence, production, dependencies, secrets]
+    if: always()
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo '### TraceVerdict CI gate'
+            echo '| Job | Result |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
