@@ -14,7 +14,7 @@
 
 ## Reproduce locally
 
-Use Node 24 and npm from the repository root. No credentials are needed.
+Use Node.js 24.11+ and npm from the repository root. No credentials are needed.
 
 ```sh
 npm ci
