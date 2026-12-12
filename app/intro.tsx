@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { SkipForward } from "lucide-react";
+import { BrandMark, BrandWord } from "./brand";
 import type { LandingTargets } from "./landing";
 import "./intro.css";
 
@@ -133,14 +134,7 @@ export function Intro({ label, head, keyLine, scroll }: IntroProps) {
       <div className="intro-caption" ref={caption}>{head}</div>
       <div className="topbar intro-bar">
         <div className="frame topbar-inner">
-          <span className="brand" aria-hidden="true">
-            <svg className="brand-mark" viewBox="0 0 28 28">
-              <path d="M4 8.5h12" />
-              <rect x="3" y="15" width="22" height="7.5" rx="1.2" />
-              <path className="brand-thread" d="M17.5 8.5c6.5 0 8 4 4.5 6.5" />
-            </svg>
-            TraceVerdict
-          </span>
+          <span className="brand" aria-hidden="true"><BrandMark /><BrandWord /></span>
           <button type="button" onClick={() => overlay.current?.close()}>Skip intro<SkipForward aria-hidden="true" /></button>
         </div>
       </div>

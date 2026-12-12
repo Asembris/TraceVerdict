@@ -1,7 +1,6 @@
 import { EvidenceDisclosure } from "./evidence-disclosure";
 import { Intro } from "./intro";
-import Link from "next/link";
-import { ArrowDown, ArrowUpRight, CornerDownRight } from "lucide-react";
+import { ArrowUpRight, CornerDownRight } from "lucide-react";
 import { examples } from "../examples";
 import { capture, savedReviews } from "../saved-reviews";
 import { reviewLabel } from "./review-label";
@@ -160,25 +159,7 @@ export function Inspector({ active }: { active: ExampleKey }) {
       )}
       <div className="desk" data-tone={verdict.tone}>
         <div className="lamp" aria-hidden="true" />
-        <header className="topbar">
-          <div className="frame topbar-inner">
-            <Link className="brand" href="/">
-              <svg className="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-                <path d="M4 8.5h12" />
-                <rect x="3" y="15" width="22" height="7.5" rx="1.2" />
-                <path className="brand-thread" d="M17.5 8.5c6.5 0 8 4 4.5 6.5" />
-              </svg>
-              TraceVerdict
-            </Link>
-            <nav aria-label="Saved runs">
-              <Link href="/" aria-current={kubernetes ? "page" : undefined}>Kubernetes</Link>
-              <Link href="/berkeley" aria-current={!kubernetes ? "page" : undefined}>Berkeley</Link>
-            </nav>
-            <a className="trace-link" href="#trace">Trace<ArrowDown aria-hidden="true" /></a>
-          </div>
-        </header>
-
-        <main data-case={active} id="main">
+        <main data-case={active} id="main" tabIndex={-1}>
           <section className="judgment" aria-labelledby="decision-heading">
             <div className="frame">
               <VerdictHead example={example} />

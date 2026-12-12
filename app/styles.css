@@ -79,44 +79,6 @@ pre, blockquote, .verbatim { white-space: pre-wrap; }
     radial-gradient(30vmax 22vmax at 18% 4%, #1f2b48, transparent 80%);
 }
 
-.topbar { position: relative; z-index: 2; }
-.topbar-inner {
-  min-height: 4.25rem;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-}
-.brand {
-  justify-self: start;
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  font-weight: 700;
-  font-stretch: 87.5%;
-  font-size: 1.22rem;
-  letter-spacing: -.01em;
-  text-decoration: none;
-}
-.brand-mark { width: 1.7rem; height: 1.7rem; fill: none; stroke-linecap: round; }
-.brand-mark path:first-child { stroke: currentColor; stroke-width: 2.6; }
-.brand-mark rect { fill: var(--highlighter); }
-.brand-thread { stroke: var(--pen-desk); stroke-width: 2.2; }
-nav { display: flex; gap: .3rem; align-self: center; padding: .25rem; border-radius: .6rem; background: #0e1527a6; }
-nav a, .trace-link {
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  color: var(--on-desk-muted);
-  font-size: .9rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-nav a { padding: .42rem .85rem; border-radius: .42rem; }
-nav a:hover, .trace-link:hover { color: var(--on-desk); }
-nav a[aria-current] { color: var(--ink); background: var(--paper); }
-.trace-link { justify-self: end; }
-.trace-link svg { width: .95rem; }
-
 /* The heading pair: a stamped verdict, then what the record said and what the agent did. */
 .judgment { position: relative; z-index: 1; padding-top: clamp(1.4rem, 4.4vh, 3.4rem); }
 .verdict-head { --pen: var(--pen-desk); }
@@ -471,12 +433,6 @@ li summary > code { font-size: .85rem; font-weight: 600; }
 }
 @media (max-width: 46rem) {
   :root { --gutter: 1.3rem; }
-  .topbar-inner { min-height: 3.5rem; grid-template-columns: auto 1fr; gap: .8rem; }
-  .brand { font-size: 1.05rem; gap: .45rem; }
-  .brand-mark { width: 1.4rem; height: 1.4rem; }
-  nav { justify-self: end; padding: .2rem; }
-  nav a { padding: .34rem .6rem; font-size: .82rem; }
-  .trace-link { display: none; }
   .judgment { padding-top: .7rem; }
   .case-title { font-size: .86rem; gap: .1rem .45rem; }
   .case-title code { font-size: .72rem; }
@@ -528,7 +484,4 @@ li summary > code { white-space: nowrap; }
 }
 @media (max-width: 22.5rem) {
   :root { --gutter: 1rem; }
-  .brand { font-size: .95rem; gap: .35rem; }
-  .brand-mark { width: 1.2rem; height: 1.2rem; }
-  nav a { padding: .3rem .45rem; font-size: .76rem; }
 }
