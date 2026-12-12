@@ -6,8 +6,9 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "./styles.css";
 import "./chrome.css";
 import { examples } from "../examples";
-import { savedReviews } from "../saved-reviews";
+import { capture, savedReviews } from "../saved-reviews";
 import { reviewLabel } from "./review-label";
+import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { SmoothDisclosures } from "./smooth-disclosures";
 
@@ -25,6 +26,12 @@ const cases = (Object.keys(routes) as (keyof typeof routes)[]).map((key) => {
   const { text, tone } = reviewLabel(finding);
   return { href: routes[key], name, run: runId, topic, verdict: text, tone };
 });
+const provenance = {
+  date: capture.date,
+  endpoint: capture.endpoint,
+  commit: capture.commit,
+  model: savedReviews.kubernetes.response.provider.model,
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -32,6 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <SiteHeader cases={cases} />
         {children}
+        <SiteFooter cases={cases} provenance={provenance} />
         <SmoothDisclosures />
       </body>
     </html>

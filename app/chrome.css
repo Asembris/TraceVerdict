@@ -181,3 +181,202 @@ li summary { transition: background-color .2s ease; }
 .open-hint { transition: translate .35s var(--spring), box-shadow .25s ease; }
 .record-line:hover .open-hint { translate: 2px -1px; box-shadow: 0 4px 10px -6px #17203680; }
 
+/* ---------- The closing plate ---------- */
+.file { border-radius: 1.4rem; position: relative; z-index: 1; box-shadow: 0 30px 60px -30px #03060e; }
+@media (max-width: 46rem) { .file { border-radius: 1rem; } }
+
+.colophon {
+  position: relative;
+  overflow: clip;
+  padding: clamp(4rem, 9vw, 7.5rem) 0 1.6rem;
+  color: var(--on-desk-muted);
+  background:
+    radial-gradient(60vmax 34vmax at 50% 112%, #2a3b63 0%, #22304f 40%, transparent 78%),
+    var(--desk);
+}
+.colophon-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 2.4rem clamp(1.6rem, 3.4vw, 3.4rem);
+}
+.colophon-label {
+  margin-bottom: 1rem;
+  color: var(--on-desk);
+  font-size: .82rem;
+  font-weight: 650;
+}
+.colophon-word {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  color: var(--on-desk);
+  font-size: 1.3rem;
+  font-weight: 760;
+  font-stretch: 87.5%;
+}
+.colophon-word .brand-mark { width: 2rem; height: 2rem; }
+.colophon-pitch {
+  margin: 1.1rem 0 .8rem;
+  max-width: 17em;
+  color: #f4f5f8;
+  font-size: clamp(1.45rem, 2.3vw, 1.95rem);
+  font-weight: 620;
+  font-stretch: 78%;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.colophon-note { max-width: 36ch; font-size: .92rem; line-height: 1.6; }
+.colophon-cases { display: grid; gap: .55rem; padding: 0; list-style: none; }
+.colophon-cases li + li { border: 0; }
+.colophon-cases a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .1rem .7rem;
+  padding: .8rem .9rem .85rem;
+  color: var(--on-desk);
+  text-decoration: none;
+  border-radius: .6rem;
+  background: #ffffff07;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  transition: background-color .25s ease, box-shadow .25s ease, translate .35s var(--spring);
+}
+.colophon-cases a:hover { background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff2a; translate: 0 -2px; }
+.case-run { grid-row: span 2; align-self: start; padding-top: .1rem; color: var(--on-desk-muted); font: 500 .74rem var(--mono); }
+.case-name { font-weight: 640; font-size: .95rem; }
+.case-name span { color: var(--on-desk-muted); font-weight: 450; }
+.case-verdict { display: flex; align-items: center; gap: .45rem; color: var(--dot); font-size: .8rem; font-weight: 650; }
+.case-verdict::before { content: ""; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; }
+.colophon-legend, .colophon-facts { display: grid; gap: .7rem; margin: 0; }
+.colophon-legend div { display: grid; gap: .1rem; }
+.colophon-legend dt { display: flex; align-items: center; gap: .6rem; color: var(--on-desk); font-size: .88rem; font-weight: 620; }
+.colophon-legend dd, .colophon-facts dd { margin: 0; font-size: .84rem; }
+.colophon-legend dd { padding-left: 3.1rem; }
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 1.45rem;
+  color: var(--ink);
+  border-radius: .25rem;
+  background: var(--paper);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.swatch[data-mark="highlight"] { background: linear-gradient(var(--highlighter), var(--highlighter)) center / 78% 64% no-repeat, var(--paper); }
+.swatch[data-mark="pen"] { background: linear-gradient(var(--pen-paper), var(--pen-paper)) center 56% / 64% 2px no-repeat, var(--paper); }
+.swatch[data-mark="stet"] { background: linear-gradient(var(--stet-paper), var(--stet-paper)) center 82% / 64% 2px no-repeat, var(--paper); }
+.swatch[data-mark="strike"] { color: var(--graphite); background: linear-gradient(var(--graphite), var(--graphite)) center 56% / 64% 1.5px no-repeat, var(--paper); }
+.swatch[data-mark="mono"] { color: var(--graphite-light); font: 500 .66rem var(--mono); }
+.colophon-facts div { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .65rem; border-bottom: 1px solid #ffffff12; }
+.colophon-facts dt { color: var(--on-desk); font-size: .84rem; font-weight: 600; }
+.colophon-facts dd { text-align: right; white-space: nowrap; }
+.colophon-facts code { color: var(--on-desk); font-size: .76rem; }
+.colophon-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: 1.2rem;
+  color: var(--on-desk);
+  font-size: .9rem;
+  font-weight: 620;
+  text-decoration-color: #ffffff40;
+  transition: text-decoration-color .25s ease;
+}
+.colophon-repo:hover { text-decoration-color: var(--highlighter); }
+.colophon-repo svg { width: .95rem; height: .95rem; transition: translate .35s var(--spring); }
+.colophon-repo:hover svg { translate: 2px -2px; }
+
+/* The signature: a wordmark across the plate, "Verdict" highlighted, a pen stroke under it. */
+.colophon-sign { position: relative; margin-top: clamp(3.5rem, 8vw, 6.5rem); user-select: none; }
+.colophon-giant {
+  margin: 0 0 0 -.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.4px #ffffff45;
+  font-size: clamp(3rem, 17.2vw, 14.8rem);
+  font-weight: 780;
+  font-stretch: 75%;
+  line-height: .82;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+}
+.colophon-giant span {
+  --draw: 1;
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+  padding: 0 .04em;
+  border-radius: .03em;
+  background: linear-gradient(var(--highlighter), var(--highlighter)) 0 50% / calc(var(--draw) * 100%) 100% no-repeat;
+}
+.colophon-thread {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: clamp(-2.4rem, -3vw, -1rem);
+  height: clamp(1.8rem, 4vw, 3.6rem);
+  overflow: visible;
+}
+.colophon-thread path { fill: none; stroke: var(--pen-desk); stroke-width: 2.4; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; }
+.thread-dot {
+  position: absolute;
+  left: 94.8%;
+  bottom: calc(clamp(-2.4rem, -3vw, -1rem) + clamp(1.8rem, 4vw, 3.6rem) * (50 / 120));
+  width: .8rem;
+  height: .8rem;
+  border-radius: 50%;
+  background: var(--pen-desk);
+  translate: -50% 50%;
+}
+.colophon-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: clamp(3.4rem, 6vw, 4.6rem);
+  padding-top: 1.3rem;
+  border-top: 1px solid #ffffff14;
+  font-size: .86rem;
+}
+.to-top {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem .95rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 2rem;
+  font-size: .86rem;
+  font-weight: 650;
+  transition: translate .35s var(--spring), box-shadow .3s ease;
+}
+.to-top svg { width: .95rem; height: .95rem; transition: translate .35s var(--spring); }
+.to-top:hover { translate: 0 -2px; box-shadow: 0 10px 24px -12px #000; }
+.to-top:hover svg { translate: 0 -2px; }
+
+/* The plate assembles once, the first time it comes into view. */
+@media (prefers-reduced-motion: no-preference) {
+  .colophon .colophon-col, .colophon-base {
+    opacity: 0;
+    translate: 0 18px;
+    transition: opacity .8s var(--out), translate .9s var(--out);
+    transition-delay: calc(var(--c, 4) * 90ms);
+  }
+  .colophon-giant { opacity: 0; translate: 0 .12em; transition: opacity 1s var(--out) .25s, translate 1.2s var(--out) .25s; }
+  .colophon-giant span { --draw: 0; transition: --draw .8s var(--out) .95s; }
+  .colophon-thread path { stroke-dashoffset: 1; transition: stroke-dashoffset 1.3s cubic-bezier(.6, .05, .2, 1) 1.3s; }
+  .thread-dot { scale: 0; transition: scale .5s var(--spring) 2.5s; }
+  .colophon[data-seen] .colophon-col, .colophon[data-seen] .colophon-base { opacity: 1; translate: 0 0; }
+  .colophon[data-seen] .colophon-giant { opacity: 1; translate: 0 0; }
+  .colophon[data-seen] .colophon-giant span { --draw: 1; }
+  .colophon[data-seen] .colophon-thread path { stroke-dashoffset: 0; }
+  .colophon[data-seen] .thread-dot { scale: 1; }
+}
+
+@media (max-width: 64rem) {
+  .colophon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .colophon-grid { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; }
+  .colophon-pitch { font-size: 1.6rem; }
+  .colophon-base { flex-direction: column-reverse; align-items: flex-start; }
+}
