@@ -1,4 +1,5 @@
 import { EvidenceDisclosure } from "./evidence-disclosure";
+import { Intro } from "./intro";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight, CornerDownRight } from "lucide-react";
 import { examples } from "../examples";
@@ -149,6 +150,14 @@ export function Inspector({ active }: { active: ExampleKey }) {
 
   return (
     <>
+      {kubernetes && agentStatement.includes(claimPhrase) && keyText.includes(sourcePhrase) && (
+        <Intro
+          label={`${example.headline.record.join("")} ${example.headline.agent.join("")}`}
+          head={<VerdictHead example={example} intro />}
+          keyLine={headlineLine}
+          scroll={lines.slice(Math.max(0, headlineLine - 72), headlineLine + 28)}
+        />
+      )}
       <div className="desk" data-tone={verdict.tone}>
         <div className="lamp" aria-hidden="true" />
         <header className="topbar">
