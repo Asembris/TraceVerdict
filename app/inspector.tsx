@@ -119,6 +119,7 @@ export function VerdictHead({ example, intro = false }: { example: Example; intr
     <div className="verdict-head" data-tone={verdict.tone} data-land="head" aria-hidden={intro || undefined}>
       <Title className="case-title">{name} <span>{topic}</span> <code>{itemLabel}</code></Title>
       <Verdict className="stamp" id={intro ? undefined : "decision-heading"}>{verdict.text}</Verdict>
+      <span className="saved-label">Saved example</span>
       <p className="headline">
         <span data-phrase="record">
           {headline.record[0]}<mark className="pen highlighter">{headline.record[1]}</mark>{headline.record[2]}
@@ -151,7 +152,7 @@ export function Inspector({ active }: { active: ExampleKey }) {
     <>
       {kubernetes && agentStatement.includes(claimPhrase) && keyText.includes(sourcePhrase) && (
         <Intro
-          label={`${example.headline.record.join("")} ${example.headline.agent.join("")}`}
+          label={`Saved example. ${example.headline.record.join("")} ${example.headline.agent.join("")}`}
           head={<VerdictHead example={example} intro />}
           keyLine={headlineLine}
           scroll={lines.slice(Math.max(0, headlineLine - 72), headlineLine + 28)}

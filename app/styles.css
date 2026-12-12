@@ -110,6 +110,7 @@ pre, blockquote, .verbatim { white-space: pre-wrap; }
   rotate: -2deg;
   transform-origin: 20% 60%;
 }
+.saved-label { margin-left: .85rem; color: var(--on-desk-muted); font: .77rem var(--mono); }
 .headline {
   max-width: 19em;
   color: #f6f7fa;
@@ -368,7 +369,8 @@ h2 { font-size: 1.6rem; font-weight: 680; font-stretch: 87.5%; letter-spacing: -
 .switcher { padding: .25rem; gap: .15rem; background: #dde2ea; border-radius: .55rem; }
 .switcher button { color: var(--graphite); padding: .45rem .9rem; }
 .switcher button[aria-pressed=true] { color: var(--ink); background: var(--paper); box-shadow: 0 1px 3px #17203626; }
-.review-feedback { margin-bottom: 1rem; padding: .8rem 1rem; background: #dff1e7; border-radius: .4rem; }
+.review-feedback { margin-bottom: 1rem; padding: .8rem 1rem; background: var(--paper); border-radius: .4rem; }
+.review-feedback[data-different] { background: var(--wash); }
 .review-error { color: #8f1f14; background: #ffe3dc; }
 .review-list, .timeline ol {
   padding: 0;

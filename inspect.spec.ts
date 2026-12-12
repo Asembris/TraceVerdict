@@ -186,6 +186,30 @@ test("saved review and the simple diff are available without a review request", 
   expect(calls).toBe(0);
 });
 
+test("a conflicting fresh verdict stays distinct from the saved headline in both views", async ({ page }) => {
+  const finding = { itemId: "KEP-5471", finalMessageId: "M06", status: "verified",
+    verdict: "supported_correction", reason: "Mock disagreement.", evidence: [] };
+  await page.route("**/api/review", route => route.fulfill({
+    json: { ...savedKubernetes, findings: [finding], alerts: [] },
+  }));
+  await page.goto("/");
+  const head = page.locator("main .verdict-head");
+  await expect(head.getByText("Saved example")).toBeVisible();
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  await page.getByRole("button", { name: "Run fresh review" }).click();
+  const status = page.getByRole("status");
+  const difference = "Latest fresh review for KEP-5471 — Supported correction. The saved headline shows “Contradiction”.";
+  await expect(status).toHaveText(difference);
+  await expect(head.locator(".stamp")).toHaveText("Contradiction");
+  await page.getByRole("button", { name: "TraceVerdict", exact: true }).click();
+  await expect(page.locator(".review-list")).toContainText("Supported correction");
+  await page.getByRole("button", { name: "Saved review", exact: true }).click();
+  await expect(status).toBeEmpty();
+  await expect(page.locator(".review-list")).toContainText("Contradiction");
+  await page.getByRole("button", { name: "Latest fresh review" }).click();
+  await expect(status).toHaveText(difference);
+});
+
 test("fresh review failure leaves the saved evidence usable", async ({ page }) => {
   const gate = Promise.withResolvers<void>();
   await page.route("**/api/review", async (route) => {
@@ -221,7 +245,7 @@ test("a fresh response can show insufficient evidence and failed verification", 
   await page.route("**/api/review", (route) => route.fulfill({ json: response }));
   await page.goto("/");
   await page.getByRole("button", { name: "Run fresh review" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fresh review complete.");
+  await expect(page.getByRole("status")).toContainText("Failed verification. The saved headline shows “Contradiction”.");
   const findings = page.getByRole("list", { name: "TraceVerdict findings" });
   await expect(findings.getByText("Insufficient evidence")).toBeVisible();
   await findings.getByText("Failed verification").click();
@@ -239,7 +263,7 @@ test("fresh structured evidence shows its source, JSON Pointer and typed value",
   }));
   await page.goto("/");
   await page.getByRole("button", { name: "Run fresh review" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fresh review complete.");
+  await expect(page.getByRole("status")).toHaveText("Latest fresh review for KEP-5471 — Contradiction.");
   const findings = page.getByRole("list", { name: "TraceVerdict findings" });
   await findings.getByText("Contradiction").click();
   await expect(findings.getByText("/output/url", { exact: true })).toBeVisible();

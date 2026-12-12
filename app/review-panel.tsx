@@ -7,7 +7,7 @@ import type { ReviewedFinding } from "../review-findings";
 import type { ReviewResult } from "../review-result";
 import { reviewLabel } from "./review-label";
 
-type RequestState = { phase: "idle" | "pending" | "success" } | { phase: "failure"; message: string };
+type RequestState = { phase: "idle" | "pending" } | { phase: "failure"; message: string };
 type Change = ReviewResult["baseline"]["changes"][number];
 
 const fieldLabels = {
@@ -110,6 +110,10 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
   const [state, setState] = useState<RequestState>({ phase: "idle" });
   const [fresh, setFresh] = useState<ReviewResult | null>(null);
   const result = source === "fresh" && fresh ? fresh : saved;
+  const savedLabel = reviewLabel(saved.findings.find(f => f.itemId === targetId)).text;
+  const freshFinding = fresh?.findings.find(f => f.itemId === targetId);
+  const freshLabel = freshFinding ? reviewLabel(freshFinding).text : "No finding returned";
+  const differs = freshLabel !== savedLabel;
   const seconds = (result.provider.latencyMs / 1000).toFixed(1);
   const focusFirst = <T extends { itemId: string }>(items: T[]) => [
     ...items.filter(({ itemId }) => itemId === targetId),
@@ -131,7 +135,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
       }
       setFresh(body);
       setSource("fresh");
-      setState({ phase: "success" });
+      setState({ phase: "idle" });
     } catch {
       setState({ phase: "failure", message: "Could not reach the review service." });
     }
@@ -151,7 +155,12 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
       </div>
       <div role="status">
         {state.phase === "pending" && <p className="review-feedback">Fresh review running…</p>}
-        {state.phase === "success" && <p className="review-feedback">Fresh review complete.</p>}
+        {source === "fresh" && fresh && state.phase !== "pending" && (
+          <p className="review-feedback" data-different={differs || undefined}>
+            Latest fresh review for <code>{targetId}</code> — <strong>{freshLabel}</strong>.
+            {differs && <> The saved headline shows “{savedLabel}”.</>}
+          </p>
+        )}
       </div>
       {state.phase === "failure" && <p className="review-feedback review-error" role="alert">Fresh review failed. {state.message}</p>}
       <div className="review-toolbar">
@@ -160,7 +169,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
           <button type="button" aria-pressed={view === "diff"} onClick={() => setView("diff")}><GitCompareArrows />Simple diff</button>
         </div>
         <p className="metadata result-provenance">
-          {source === "saved" ? `Captured ${captureDate}` : "Fresh review"} · {result.provider.model} · {seconds} s
+          {source === "saved" ? `Saved review · Captured ${captureDate}` : "Fresh review"} · {result.provider.model} · {seconds} s
         </p>
       </div>
       {view === "traceverdict" ? (
