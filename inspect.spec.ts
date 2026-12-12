@@ -4,6 +4,7 @@ import { test } from "./browser-fixture";
 import kubernetes from "./traces/k35.json" with { type: "json" };
 import berkeley from "./traces/b09.json" with { type: "json" };
 import savedKubernetes from "./traces/reviews/k35.json" with { type: "json" };
+import savedBerkeley from "./traces/reviews/b09.json" with { type: "json" };
 
 const runs = (page: Page) => page.getByRole("navigation", { name: "Saved runs" });
 
@@ -171,6 +172,48 @@ test("Berkeley is one click away and shows the earlier uncertainty and Item 24 a
   await expect(page.locator("#evidence-line-0459")).toBeInViewport();
 });
 
+test("the saved publication gate is visible on the desk and explains the local policy", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  for (const [url, decision, reason] of [
+    ["/", "HOLD", "KEP-5471 contradicts the logged evidence."],
+    ["/berkeley", "ALLOW", "All 2 changes are verified corrections."],
+  ]) {
+    await page.goto(url);
+    const link = page.getByRole("link", { name: new RegExp(decision + ".*Demo policy") });
+    await expect(link).toBeInViewport({ ratio: 1 });
+    await link.press("Enter");
+    const note = page.getByRole("complementary", { name: "Publication gate" });
+    await expect(note).toBeInViewport({ ratio: 1 });
+    await expect(note).toContainText(decision);
+    await expect(note).toContainText(reason);
+    await expect(note).toContainText("This page publishes nothing.");
+    await note.getByText("How the gate works").press("Enter");
+    await expect(note.getByText("npm run demo:gate")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  }
+});
+
+test("a fresh gate rechecks the whole review even with no alerts and a supported headline", async ({ page }) => {
+  const changed = structuredClone(savedBerkeley);
+  changed.findings[1].evidence[0].quote += "!";
+  expect(changed.alerts).toEqual([]);
+  await page.route("**/api/review", route => route.fulfill({ json: changed }));
+  await page.goto("/berkeley");
+  const note = page.getByRole("complementary", { name: "Publication gate" });
+  await expect(note).toContainText("ALLOW");
+  await page.getByRole("button", { name: "Run fresh review" }).click();
+  await expect(page.getByRole("status")).toContainText("Supported correction");
+  await expect(note).toContainText("HUMAN_REVIEW");
+  await expect(note).toContainText("Fresh review");
+  await expect(note).toContainText("25 — Quote does not occur");
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  await expect(note).toContainText("HUMAN_REVIEW");
+  await page.getByRole("button", { name: "Saved review", exact: true }).click();
+  await expect(note).toContainText("ALLOW");
+  await page.getByRole("button", { name: "Latest fresh review" }).click();
+  await expect(note).toContainText("HUMAN_REVIEW");
+});
+
 test("saved review and the simple diff are available without a review request", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/review", (route) => { calls++; return route.abort(); });
@@ -248,6 +291,7 @@ test("fresh review failure leaves the saved evidence usable", async ({ page }) =
     .toHaveText("Fresh review failed. The review service is unavailable.");
   await expect(page.getByTestId("evidence-343")).toBeVisible();
   await expect(run).toBeEnabled();
+  await expect(page.getByRole("complementary", { name: "Publication gate" })).toContainText("HUMAN_REVIEW");
 });
 
 test("the shared demo limit is disclosed and exhaustion leaves both saved reviews usable", async ({ page }) => {

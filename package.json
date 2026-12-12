@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "demo:gate": "node --import ./scripts/offline.mjs examples/publish.ts",
     "test": "node --import ./scripts/offline.mjs --test",
     "test:browser": "playwright test",
     "build": "next build",

@@ -6,6 +6,9 @@ import type { DemoExample } from "../review-access";
 import type { ReviewedFinding } from "../review-findings";
 import type { ReviewResult } from "../review-result";
 import { reviewLabel } from "./review-label";
+import { captureFinalAnswer, decidePublication, type PublicationDecision } from "../publication-gate";
+import type { Message } from "../trace";
+import { GateNote } from "./publication";
 
 const exhaustedKey = "traceverdict:demo-limit-reached";
 type RequestState = { phase: "idle" | "pending" | "exhausted" } | { phase: "failure"; message: string };
@@ -113,7 +116,9 @@ function ChangeRow({ change, ids }: { change: Change; ids: ReviewResult["baselin
   );
 }
 
-export function ReviewPanel({ example, saved, captureDate, targetId }: {
+export function ReviewPanel({ example, saved, captureDate, targetId, messages, savedGate }: {
+  messages: readonly Message[];
+  savedGate: PublicationDecision;
   example: DemoExample;
   saved: ReviewResult;
   captureDate: string;
@@ -122,7 +127,9 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
   const [source, setSource] = useState<"saved" | "fresh">("saved");
   const [view, setView] = useState<"traceverdict" | "diff">("traceverdict");
   const [state, setState] = useState<RequestState>({ phase: "idle" });
-  const [fresh, setFresh] = useState<ReviewResult | null>(null);
+  const [freshReview, setFresh] = useState<{ result: ReviewResult; gate: PublicationDecision } | null>(null);
+  const fresh = freshReview?.result;
+  const gate = source === "fresh" && freshReview ? freshReview.gate : savedGate;
   const result = source === "fresh" && fresh ? fresh : saved;
   const savedLabel = reviewLabel(saved.findings.find(f => f.itemId === targetId)).text;
   const freshFinding = fresh?.findings.find(f => f.itemId === targetId);
@@ -139,9 +146,16 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
   const remembered = useSyncExternalStore(subscribeToStorage, exhaustedInTab, () => false);
   const exhausted = state.phase === "exhausted" || remembered;
 
+  function selectReview(next: "saved" | "fresh") {
+    if (state.phase === "failure") setState({ phase: "idle" });
+    setSource(next);
+  }
+
   async function runFresh() {
     setState({ phase: "pending" });
     try {
+      // Demo requests select this fixed trace by example ID.
+      const reviewedAnswer = captureFinalAnswer(messages);
       const response = await fetch("/api/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -159,11 +173,11 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
         return;
       }
 
-      if (!response.ok || !body?.baseline || !body.provider || !Array.isArray(body.findings)) {
+      if (!response.ok || !Array.isArray(body?.baseline?.changes) || !body.provider || !Array.isArray(body.findings)) {
         setState({ phase: "failure", message: body?.error?.message ?? "The review service returned an error." });
         return;
       }
-      setFresh(body);
+      setFresh({ result: body, gate: decidePublication(messages, body, reviewedAnswer) });
       setSource("fresh");
       setState({ phase: "idle" });
     } catch {
@@ -172,7 +186,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
   }
 
   return (
-    <section className="review-panel" aria-labelledby="review-heading">
+    <section className="review-panel" id="publication" tabIndex={-1} aria-labelledby="review-heading">
       <div className="review-heading">
         <div>
           <h2 id="review-heading"><Layers />Compare reviews</h2>
@@ -183,9 +197,9 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
           </p>
         </div>
         <div className="review-controls review-sources" role="group" aria-label="Review source">
-          <button type="button" aria-pressed={source === "saved"} onClick={() => setSource("saved")}><BookmarkCheck />Saved review</button>
+          <button type="button" aria-pressed={source === "saved"} onClick={() => selectReview("saved")}><BookmarkCheck />Saved review</button>
           {fresh && (
-            <button type="button" aria-pressed={source === "fresh"} onClick={() => setSource("fresh")}>Latest fresh review</button>
+            <button type="button" aria-pressed={source === "fresh"} onClick={() => selectReview("fresh")}>Latest fresh review</button>
           )}
           <button type="button" className="run-review" aria-describedby="review-quota"
             disabled={state.phase === "pending" || exhausted} onClick={runFresh}>
@@ -195,7 +209,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
       </div>
       <div role="status">
         {state.phase === "pending" && <p className="review-feedback">Fresh review running…</p>}
-        {source === "fresh" && fresh && state.phase !== "pending" && (
+        {source === "fresh" && fresh && state.phase !== "pending" && state.phase !== "failure" && (
           <p className="review-feedback" data-different={differs || undefined}>
             Latest fresh review for <code>{targetId}</code> — <strong>{freshLabel}</strong>.
             {differs && <> The saved headline shows “{savedLabel}”.</>}
@@ -203,6 +217,9 @@ export function ReviewPanel({ example, saved, captureDate, targetId }: {
         )}
       </div>
       {state.phase === "failure" && <p className="review-feedback review-error" role="alert">Fresh review failed. {state.message}</p>}
+      {state.phase === "failure" ? (
+        <GateNote source="fresh" gate={decidePublication(messages, null, undefined)} />
+      ) : state.phase !== "pending" && <GateNote gate={gate} source={source} />}
       <div className="review-toolbar">
         <div className="review-controls switcher" role="group" aria-label="Comparison view">
           <button type="button" aria-pressed={view === "traceverdict"} onClick={() => setView("traceverdict")}><ScanSearch />TraceVerdict</button>

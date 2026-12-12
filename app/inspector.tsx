@@ -2,9 +2,11 @@ import { EvidenceDisclosure } from "./evidence-disclosure";
 import { Intro } from "./intro";
 import { ArrowUpRight, CornerDownRight } from "lucide-react";
 import { examples } from "../examples";
-import { capture, savedReviews } from "../saved-reviews";
+import { capture, savedAnswer, savedReviews } from "../saved-reviews";
 import { reviewLabel } from "./review-label";
 import { ReviewPanel } from "./review-panel";
+import { decidePublication } from "../publication-gate";
+import { GateLink } from "./publication";
 import { RecordLine, Thread } from "./desk";
 import { lineId } from "./line-id";
 
@@ -137,6 +139,7 @@ export function Inspector({ active }: { active: ExampleKey }) {
   const { runId, sourceName, trace, claim, recordLines, headlineLine, claimPhrase, sourcePhrase } = example;
   const { earlier, final, evidence } = trace;
   const saved = savedReviews[active].response;
+  const savedGate = decidePublication(trace.messages, saved, savedAnswer(active));
   const finding = saved.findings.find(({ itemId }) => itemId === claim.itemId);
   const verdict = reviewLabel(finding);
   const agentStatement = firstSentence(final.conclusion);
@@ -164,6 +167,7 @@ export function Inspector({ active }: { active: ExampleKey }) {
           <section className="judgment" aria-labelledby="decision-heading">
             <div className="frame">
               <VerdictHead example={example} />
+              <GateLink decision={savedGate.decision} />
             </div>
             <div className="frame sheets">
               <figure className="sheet answer" data-land="answer">
@@ -263,7 +267,8 @@ export function Inspector({ active }: { active: ExampleKey }) {
           </section>
           <div className="file" data-land="file">
             <div className="frame lower">
-              <ReviewPanel key={active} example={active} saved={saved} captureDate={capture.date} targetId={claim.itemId} />
+              <ReviewPanel key={active} example={active} saved={saved} captureDate={capture.date}
+                messages={trace.messages} savedGate={savedGate} targetId={claim.itemId} />
               <Timeline trace={trace} />
             </div>
           </div>
