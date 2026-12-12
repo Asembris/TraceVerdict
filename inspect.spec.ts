@@ -403,6 +403,22 @@ test.describe("Chrome motion", () => {
   });
 });
 
+test("the footer states the citation limit and points to the independent agent and M4 replay", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/berkeley");
+  const footer = page.locator("footer");
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toContainText("An “Insufficient evidence” verdict may have no citation.");
+  await expect(footer).not.toContainText("Every verdict cites its line");
+  const resources = footer.getByRole("navigation", { name: "Repository resources" });
+  await expect(resources.getByRole("link", { name: "Independent catalog agent" }))
+    .toHaveAttribute("href", "https://github.com/Asembris/TraceVerdict/tree/main/examples/library-catalog");
+  await expect(resources.getByRole("link", { name: "M4 evaluation" }))
+    .toHaveAttribute("href", "https://github.com/Asembris/TraceVerdict/blob/main/evaluation/m4/report.md");
+  await expect(resources.locator("code")).toHaveText("node evaluation/m4/score.mjs");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+
 test("without motion, the evidence drawer opens, closes and reopens instantly", async ({ page }) => {
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "Inspect evidence" });

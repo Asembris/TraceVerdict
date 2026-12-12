@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { BrandMark } from "./brand";
 import { BackToTop, Reveal } from "./footer-motion";
 import type { CaseLink } from "./site-header";
@@ -22,11 +22,20 @@ export function SiteFooter({ cases, provenance }: { cases: (CaseLink & { run: st
       <div className="frame colophon-grid">
         <div className="colophon-col colophon-brand" style={{ "--c": 0 } as React.CSSProperties}>
           <p className="colophon-word"><BrandMark />TraceVerdict</p>
-          <p className="colophon-pitch">Every claim, tied to the line that proves or breaks it.</p>
+          <p className="colophon-pitch">Did the evidence justify the answer?</p>
           <p className="colophon-note">
-            TraceVerdict reads an agent’s final answer against the evidence it logged on the way there, and shows the
-            exact line that decides each finding.
+            TraceVerdict checks each cited quote or field against the log. An “Insufficient evidence” verdict may have no citation.
           </p>
+          <nav className="colophon-resources" aria-label="Repository resources">
+            <a className="colophon-repo" href="https://github.com/Asembris/TraceVerdict/tree/main/examples/library-catalog">
+              Independent catalog agent<ArrowUpRight aria-hidden="true" />
+            </a>
+            <p>One Open Library trace. Five fields verified in the hosted replay.</p>
+            <a className="colophon-repo" href="https://github.com/Asembris/TraceVerdict/blob/main/evaluation/m4/report.md">
+              M4 evaluation<ArrowUpRight aria-hidden="true" />
+            </a>
+            <p>Reproduce the four-run comparison offline with <code>node evaluation/m4/score.mjs</code>.</p>
+          </nav>
         </div>
         <nav className="colophon-col" aria-label="Footer cases" style={{ "--c": 1 } as React.CSSProperties}>
           <p className="colophon-label">Cases</p>
@@ -75,7 +84,7 @@ export function SiteFooter({ cases, provenance }: { cases: (CaseLink & { run: st
         <span className="thread-dot" />
       </div>
       <div className="frame colophon-base">
-        <p>Every quote verbatim. Every verdict cites its line.</p>
+        <p>Only verified contradictions become alerts.</p>
         <BackToTop />
       </div>
     </Reveal>
