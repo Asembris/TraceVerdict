@@ -1,6 +1,16 @@
+import { createHash } from "node:crypto";
+import { examples } from "./examples.ts";
+import { captureFinalAnswer } from "./publication-gate.ts";
 import kubernetes from "./traces/reviews/k35.json" with { type: "json" };
 import berkeley from "./traces/reviews/b09.json" with { type: "json" };
 import type { ReviewResult } from "./review-result.ts";
+
+// Recover the snapshot from the pinned review input, never from the publication candidate.
+export function savedAnswer(id: keyof typeof savedReviews) {
+  const messages = examples[id].trace.messages;
+  const hash = createHash("sha256").update(JSON.stringify(messages)).digest("hex");
+  return hash === savedReviews[id].inputHash ? captureFinalAnswer(messages) : undefined;
+}
 
 // Captured once per input from the M2 production endpoint, with both bodies kept verbatim.
 export const capture = {

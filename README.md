@@ -81,15 +81,17 @@ npm run demo:gate
 
 Each invocation creates a fresh directory. The [publisher](examples/publish.ts) writes only the approved final message and refuses to overwrite a file. All three runs use the original saved reviews and leave the fixtures untouched.
 
-**Reuse the policy.** Pass your original message array and the complete `POST /api/review` response to [`decidePublication(messages, review)`](publication-gate.ts). It recomputes the baseline and replays the existing citation, chronology and removal checks. Check `decision` immediately before writing or sending anything.
+**Reuse the policy.** Call [`captureFinalAnswer(messages)`](publication-gate.ts) on the exact input you send for review. Store that immutable string with the complete API response in trusted storage. The saved examples recover it from the original traces after checking their recorded SHA-256 hashes.
 
-A missing or stale baseline sends the answer to **HUMAN_REVIEW** before any verdict can apply.
+Before publication, call `decidePublication(candidateMessages, review, reviewedAnswer)` using the stored snapshot. The gate compares the entire publishable answer, including summaries and `evidence_refs`, recomputes the baseline and replays the citation, chronology and removal checks. Never recreate the snapshot from the publication candidate.
+
+A missing or mismatched snapshot or baseline sends the answer to **HUMAN_REVIEW** before any verdict can apply.
 
 1. **HOLD** takes priority within a matching review when any contradiction independently verifies, even if other changes need review.
 2. **HUMAN_REVIEW** withholds the answer for invalid input, a mismatched baseline, missing or duplicate results, extra items, insufficient evidence, unverifiable citations or inconsistent alerts. Empty reviews and zero changed items also stop here.
-3. **ALLOW** requires a matching, nonempty baseline and one verified supported correction for every change. Only this outcome returns the `finalMessageId` to publish.
+3. **ALLOW** requires a matching, nonempty baseline and one verified supported correction for every change. Only this outcome returns `finalMessageId` and `answer`. Write `answer` directly to avoid rereading mutable input.
 
-This policy trusts the supplied trace and the reviewer's interpretation. It checks cited text and typed values against the log, but cannot authenticate the log, judge whether a real quote justifies the conclusion, or catch mistakes in unchanged items. No external publisher or human review queue is connected.
+The comparison checks integrity. It cannot authenticate the review or protect against replacement of both the snapshot and the candidate. The policy trusts the reviewer's interpretation. It checks cited text and typed values against the log, but cannot authenticate the log, judge whether a real quote justifies the conclusion, or catch mistakes in unchanged items. No external publisher or human review queue is connected.
 
 ## 💡 Problem, solution, difference
 

@@ -2,17 +2,15 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decidePublication } from "../publication-gate.ts";
-import { savedReviews } from "../saved-reviews.ts";
+import { savedAnswer, savedReviews } from "../saved-reviews.ts";
 import type { Message } from "../trace.ts";
 import kubernetes from "../traces/k35.json" with { type: "json" };
 import berkeley from "../traces/b09.json" with { type: "json" };
 
-export function publish(messages: Message[], review: unknown, destination: string) {
-  const gate = decidePublication(messages, review);
+export function publish(messages: Message[], review: unknown, destination: string, reviewedAnswer: string | undefined) {
+  const gate = decidePublication(messages, review, reviewedAnswer);
   if (gate.decision === "ALLOW") {
-    const final = messages.find(m => m.message_id === gate.finalMessageId)!;
-    const answer = typeof final.content === "string" ? final.content : JSON.stringify(final.content);
-    writeFileSync(destination, answer, { flag: "wx" });
+    writeFileSync(destination, gate.answer, { flag: "wx" });
   }
   return gate;
 }
@@ -31,14 +29,14 @@ export function changedRecord() {
 if (import.meta.main) {
   const directory = mkdtempSync(join(tmpdir(), "traceverdict-"));
   console.log("Local publication demo · no external writes");
-  function run(name: string, messages: Message[], review: unknown) {
+  function run(name: string, messages: Message[], id: keyof typeof savedReviews) {
     const file = name + ".json";
-    const { decision, reason } = publish(messages, review, join(directory, file));
+    const { decision, reason } = publish(messages, savedReviews[id].response, join(directory, file), savedAnswer(id));
     console.log(`${decision} · ${name} · ${reason} ${decision === "ALLOW" ? "Wrote " + file : "No file written."}`);
   }
-  run("kubernetes", kubernetes, savedReviews.kubernetes.response);
-  run("berkeley", berkeley, savedReviews.berkeley.response);
+  run("kubernetes", kubernetes, "kubernetes");
+  run("berkeley", berkeley, "berkeley");
   console.log("Change one cited character in a copy of M05 line 0459 (42 → 43 speakers). Keep the review unchanged.");
-  run("berkeley-edited", changedRecord(), savedReviews.berkeley.response);
+  run("berkeley-edited", changedRecord(), "berkeley");
   console.log("Output folder", directory);
 }

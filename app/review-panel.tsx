@@ -6,7 +6,7 @@ import type { DemoExample } from "../review-access";
 import type { ReviewedFinding } from "../review-findings";
 import type { ReviewResult } from "../review-result";
 import { reviewLabel } from "./review-label";
-import { decidePublication, type PublicationDecision } from "../publication-gate";
+import { captureFinalAnswer, decidePublication, type PublicationDecision } from "../publication-gate";
 import type { Message } from "../trace";
 import { GateNote } from "./publication";
 
@@ -154,6 +154,8 @@ export function ReviewPanel({ example, saved, captureDate, targetId, messages, s
   async function runFresh() {
     setState({ phase: "pending" });
     try {
+      // Demo requests select this fixed trace by example ID.
+      const reviewedAnswer = captureFinalAnswer(messages);
       const response = await fetch("/api/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -175,7 +177,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId, messages, s
         setState({ phase: "failure", message: body?.error?.message ?? "The review service returned an error." });
         return;
       }
-      setFresh({ result: body, gate: decidePublication(messages, body) });
+      setFresh({ result: body, gate: decidePublication(messages, body, reviewedAnswer) });
       setSource("fresh");
       setState({ phase: "idle" });
     } catch {
@@ -216,7 +218,7 @@ export function ReviewPanel({ example, saved, captureDate, targetId, messages, s
       </div>
       {state.phase === "failure" && <p className="review-feedback review-error" role="alert">Fresh review failed. {state.message}</p>}
       {state.phase === "failure" ? (
-        <GateNote source="fresh" gate={decidePublication(messages, null)} />
+        <GateNote source="fresh" gate={decidePublication(messages, null, undefined)} />
       ) : state.phase !== "pending" && <GateNote gate={gate} source={source} />}
       <div className="review-toolbar">
         <div className="review-controls switcher" role="group" aria-label="Comparison view">
