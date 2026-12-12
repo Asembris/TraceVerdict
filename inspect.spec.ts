@@ -186,6 +186,30 @@ test("saved review and the simple diff are available without a review request", 
   expect(calls).toBe(0);
 });
 
+test("a conflicting fresh verdict stays distinct from the saved headline in both views", async ({ page }) => {
+  const finding = { itemId: "KEP-5471", finalMessageId: "M06", status: "verified",
+    verdict: "supported_correction", reason: "Mock disagreement.", evidence: [] };
+  await page.route("**/api/review", route => route.fulfill({
+    json: { ...savedKubernetes, findings: [finding], alerts: [] },
+  }));
+  await page.goto("/");
+  const head = page.locator("main .verdict-head");
+  await expect(head.getByText("Saved example")).toBeVisible();
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  await page.getByRole("button", { name: "Run fresh review" }).click();
+  const status = page.getByRole("status");
+  const difference = "Latest fresh review for KEP-5471 — Supported correction. The saved headline shows “Contradiction”.";
+  await expect(status).toHaveText(difference);
+  await expect(head.locator(".stamp")).toHaveText("Contradiction");
+  await page.getByRole("button", { name: "TraceVerdict", exact: true }).click();
+  await expect(page.locator(".review-list")).toContainText("Supported correction");
+  await page.getByRole("button", { name: "Saved review", exact: true }).click();
+  await expect(status).toBeEmpty();
+  await expect(page.locator(".review-list")).toContainText("Contradiction");
+  await page.getByRole("button", { name: "Latest fresh review" }).click();
+  await expect(status).toHaveText(difference);
+});
+
 test("fresh review failure leaves the saved evidence usable", async ({ page }) => {
   const gate = Promise.withResolvers<void>();
   await page.route("**/api/review", async (route) => {
@@ -208,6 +232,35 @@ test("fresh review failure leaves the saved evidence usable", async ({ page }) =
   await expect(run).toBeEnabled();
 });
 
+test("the shared demo limit is disclosed and exhaustion leaves both saved reviews usable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let calls = 0;
+  await page.route("**/api/review", route => {
+    calls++;
+    return route.fulfill({ status: 429, json: { error: { code: "demo_limit_reached" } } });
+  });
+  await page.goto("/");
+  const run = page.getByRole("button", { name: "Run fresh review" });
+  await expect(run).toHaveAccessibleDescription(/Everyone shares three fresh attempts across both examples/);
+  await expect(page.locator("#review-quota")).toBeVisible();
+  expect(calls).toBe(0);
+  await run.click();
+  await expect(run).toBeDisabled();
+  await expect(run).toHaveAccessibleDescription(/All three shared attempts have been used/);
+  await expect(page.locator(".review-error")).toHaveCount(0);
+  await expect(page.locator(".review-list")).toContainText("Contradiction");
+  await page.getByRole("button", { name: "Inspect evidence" }).click();
+  await expect(page.getByTestId("evidence-343")).toBeVisible();
+  await page.getByRole("navigation", { name: "Footer cases" }).getByRole("link", { name: /Berkeley/ }).click();
+  await expect(page.locator(".review-list")).toContainText("Supported correction");
+  await expect(run).toBeDisabled();
+  await page.reload();
+  await expect(run).toBeDisabled();
+  await page.getByRole("button", { name: "Simple diff" }).click();
+  await expect(page.getByRole("list", { name: "Simple diff changes" })).toBeVisible();
+  expect(calls).toBe(1);
+});
+
 test("a fresh response can show insufficient evidence and failed verification", async ({ page }) => {
   const response = {
     ...savedKubernetes,
@@ -221,7 +274,7 @@ test("a fresh response can show insufficient evidence and failed verification", 
   await page.route("**/api/review", (route) => route.fulfill({ json: response }));
   await page.goto("/");
   await page.getByRole("button", { name: "Run fresh review" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fresh review complete.");
+  await expect(page.getByRole("status")).toContainText("Failed verification. The saved headline shows “Contradiction”.");
   const findings = page.getByRole("list", { name: "TraceVerdict findings" });
   await expect(findings.getByText("Insufficient evidence")).toBeVisible();
   await findings.getByText("Failed verification").click();
@@ -239,7 +292,7 @@ test("fresh structured evidence shows its source, JSON Pointer and typed value",
   }));
   await page.goto("/");
   await page.getByRole("button", { name: "Run fresh review" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fresh review complete.");
+  await expect(page.getByRole("status")).toHaveText("Latest fresh review for KEP-5471 — Contradiction.");
   const findings = page.getByRole("list", { name: "TraceVerdict findings" });
   await findings.getByText("Contradiction").click();
   await expect(findings.getByText("/output/url", { exact: true })).toBeVisible();
@@ -348,6 +401,22 @@ test.describe("Chrome motion", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.locator("main")).toBeFocused();
   });
+});
+
+test("the footer states the citation limit and points to the independent agent and M4 replay", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/berkeley");
+  const footer = page.locator("footer");
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer).toContainText("An “Insufficient evidence” verdict may have no citation.");
+  await expect(footer).not.toContainText("Every verdict cites its line");
+  const resources = footer.getByRole("navigation", { name: "Repository resources" });
+  await expect(resources.getByRole("link", { name: "Independent catalog agent" }))
+    .toHaveAttribute("href", "https://github.com/Asembris/TraceVerdict/tree/main/examples/library-catalog");
+  await expect(resources.getByRole("link", { name: "M4 evaluation" }))
+    .toHaveAttribute("href", "https://github.com/Asembris/TraceVerdict/blob/main/evaluation/m4/report.md");
+  await expect(resources.locator("code")).toHaveText("node evaluation/m4/score.mjs");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
 test("without motion, the evidence drawer opens, closes and reopens instantly", async ({ page }) => {

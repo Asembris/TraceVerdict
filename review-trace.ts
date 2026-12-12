@@ -13,6 +13,10 @@ const roles: readonly Role[] = ["system", "developer", "user", "assistant", "too
 const maxMessages = 128;
 const maxFindings = 24;
 
+export function isSafeJsonNumber(value: number) {
+  return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value));
+}
+
 function parseContainer(text: string): unknown {
   const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n```\s*$/i.exec(text);
   const candidate = (fenced?.[1] ?? text).trim();
@@ -37,6 +41,10 @@ export function decodeContent(value: unknown, depth = 0, unpack = true): Json {
       if (suffix !== undefined) return [value.slice(0, separator.index), decodeContent(suffix, depth + 1, false)];
     }
   }
+  if (typeof value === "number" && !isSafeJsonNumber(value)) {
+    throw new InvalidTrace("Use finite numbers and safe integers. Send large identifiers as strings.");
+  }
+
   if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number") {
     return value;
   }
@@ -65,14 +73,25 @@ type Baseline = {
   changes: BaselineChange[];
 };
 
+const currencyCodes = new Set(Intl.supportedValuesOf("currency"));
+
+function startsWithQuantity(text: string) {
+  const match = /^[+−-]?(?:\p{Sc}\s*|([A-Z]{3})\s+)?\.?\p{N}/u.exec(text);
+  // Keep ordinary Markdown list items like "- API 50" out of the currency case.
+  return match !== null && (!match[1] || currencyCodes.has(match[1]));
+}
+
 function formatForComparison(text: string) {
   return text
-    .replace(/^\s*(?:#{1,6}|>|[-*+])\s+/gm, "")
     .replace(/(\*\*|`+)(\S(?:.*?\S)?)\1/g, "$2")
     .replace(/(?<!\w)\*(\S(?:.*?\S)?)\*(?!\w)/g, "$1")
     .replace(/(?<!\w)(__?)(?!_)(\S(?:.*?\S)?)(?<!_)\1(?!\w)/g, (wrapped, _marker, text) =>
       // An underscore-wrapped token can itself be a code identifier.
       /^\p{ID_Continue}+$/u.test(text) ? wrapped : text,
+    )
+    // A sign or comparison before a number can change the claim, even at a line break.
+    .replace(/^[ \t]*(#{1,6}|[>*+-])[ \t]+(.*)$/gm, (line, marker, body) =>
+      /^[>+-]$/.test(marker) && startsWithQuantity(body) ? line : body,
     )
     .replace(/\s+/g, " ")
     .trim();

@@ -1,4 +1,4 @@
-import { isRecord } from "./review-trace.ts";
+import { isRecord, isSafeJsonNumber } from "./review-trace.ts";
 
 type Scalar = string | number | boolean | null;
 export type Evidence =
@@ -11,7 +11,7 @@ export function shortText(value: unknown, max: number): value is string {
 
 function isScalar(value: unknown): value is Scalar {
   return value === null || typeof value === "string" || typeof value === "boolean" ||
-    (typeof value === "number" && Number.isFinite(value));
+    (typeof value === "number" && isSafeJsonNumber(value));
 }
 
 export function readEvidence(ref: unknown): Evidence | undefined {
@@ -53,5 +53,5 @@ function pointerValue(content: unknown, path: string): unknown {
 export function matchesEvidence(content: unknown, evidence: Evidence): boolean {
   return "quote" in evidence
     ? visibleQuote(content, evidence.quote)
-    : pointerValue(content, evidence.path) === evidence.value;
+    : isScalar(evidence.value) && pointerValue(content, evidence.path) === evidence.value;
 }

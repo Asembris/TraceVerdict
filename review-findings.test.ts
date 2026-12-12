@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { matchesEvidence, readEvidence } from "./review-evidence.ts";
 import { verifyReview } from "./review-findings.ts";
-import { readReviewTrace } from "./review-trace.ts";
+import { decodeContent, readReviewTrace } from "./review-trace.ts";
 
 const draftFinding = { item_id: "A", conclusion: 'The first record says "unconfirmed".' };
 const followup = 'The record specifies "Alpha".\nTesting is optional.';
@@ -138,6 +138,28 @@ test("the real catalog review rejects wrong values, types, fields and post-final
   assert.equal(findings[0].status, "unverifiable");
   if (findings[0].status === "unverifiable") assert.match(findings[0].issue, /unavailable before the final answer/);
   assert.deepEqual(alerts, []);
+});
+
+test("rounded integers cannot be accepted as reviewer evidence or verified alerts", () => {
+  const value = JSON.parse("9007199254740993");
+  const ref = { messageId: "tool", path: "/id", value };
+  assert.equal(value, JSON.parse("9007199254740992"));
+  assert.equal(readEvidence(ref), undefined);
+  assert.equal(matchesEvidence({ id: value }, ref), false);
+
+  const { findings, alerts } = verifyReview(reviewTrace(), { findings: [{
+    ...revision, evidence: [...revision.evidence, ref],
+  }] });
+  assert.equal(findings[0].status, "unverifiable");
+  assert.deepEqual(alerts, []);
+});
+
+test("large IDs as strings, safe integer boundaries and fractional values verify exactly", () => {
+  for (const id of ["9007199254740993", Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, 1.5]) {
+    const source = decodeContent({ output: JSON.stringify({ id }) });
+    const ref = readEvidence({ messageId: "tool", path: "/output/id", value: id });
+    assert.ok(ref && matchesEvidence(source, ref));
+  }
 });
 
 test("JSON Pointer escapes keys and only resolves own properties and exact scalars", () => {

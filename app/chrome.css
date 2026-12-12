@@ -226,6 +226,8 @@ li summary { transition: background-color .2s ease; }
   text-wrap: balance;
 }
 .colophon-note { max-width: 36ch; font-size: .92rem; line-height: 1.6; }
+.colophon-resources { font-size: .84rem; max-width: 36ch; }
+.colophon-resources code { overflow-wrap: anywhere; }
 .colophon-cases { display: grid; gap: .55rem; padding: 0; list-style: none; }
 .colophon-cases li + li { border: 0; }
 .colophon-cases a {
