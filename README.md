@@ -150,7 +150,7 @@ Each command prints the receipt and rechecks every returned citation against the
 ## 🏗 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph Caller["Any agent"]
         T["Chronological trace<br/>message_id · role · content<br/>tool calls and results in place"]
     end
