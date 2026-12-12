@@ -234,6 +234,18 @@ def chip(label, x, y):
     ), w
 
 
+def wrap(face, s, size, width):
+    words, rows, row = s.split(), [], ""
+    for w in words:
+        trial = (row + " " + w).strip()
+        if face.width(trial, size) > width and row:
+            rows.append(row)
+            row = w
+        else:
+            row = trial
+    return rows + [row]
+
+
 # ------------------------------------------------------------- left: the pitch
 LX = 72
 parts = []
@@ -266,7 +278,8 @@ for i, line in enumerate(lines):
 head_width = max(display.width(l, HEAD_SIZE, -0.012) for l in lines)
 assert head_width < 520, head_width
 
-pitch = ["Reads an agent’s final answer against the evidence", "it logged on the way there. Quotes are checked", "verbatim against the trace before any verdict."]
+pitch = wrap(body, "Reads an agent’s final answer against the evidence it logged on the way there. Every quote or JSON field it cites must match the trace exactly.", 17, 400)
+assert len(pitch) == 3, pitch
 for i, line in enumerate(pitch):
     parts.append(text(body, line, LX, 368 + i * 25, 17, MUTED))
 
@@ -330,18 +343,6 @@ def record_card(scene, header, source, rows, highlight, y0=60, h=290):
     body_svg = "".join(out) + f'<g clip-path="url(#clip-{scene})">' + "".join(washes + marks + texts) + "</g>" + fade
     clip = f'<clipPath id="clip-{scene}"><rect x="{RX + 8}" y="{y0 + 48}" width="{RW - 30}" height="{h - 60}"/></clipPath>'
     return clip, body_svg
-
-
-def wrap(face, s, size, width):
-    words, rows, row = s.split(), [], ""
-    for w in words:
-        trial = (row + " " + w).strip()
-        if face.width(trial, size) > width and row:
-            rows.append(row)
-            row = w
-        else:
-            row = trial
-    return rows + [row]
 
 
 def stamp(scene, rows, color, cx, cy):

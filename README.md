@@ -5,7 +5,7 @@
 <h3>An agent changed its answer. Was the change earned?</h3>
 
 TraceVerdict reads an agent's final answer against the evidence it logged on the way there,<br/>
-and ties every verdict to the exact line, or JSON field, that proves or breaks it.
+and ties each correction or contradiction to the exact line, or JSON field, that proves or breaks it.
 
 <br/>
 
@@ -29,7 +29,7 @@ and ties every verdict to the exact line, or JSON field, that proves or breaks i
 
 ---
 
-> **The saved path needs nothing.** No account, no API key, no model call. Both curated runs open on their original traces and their original captured API reviews, and every quote you see is checked against the logged messages before it is drawn.
+> **The saved path needs nothing.** No account, no API key, no model call. Both curated runs open on their original traces and their original captured API reviews. The server verified every saved citation when it was captured, and the offline checks verify them again against the traces.
 
 | I want to… | Go here |
 | --- | --- |
@@ -66,7 +66,7 @@ Want more? **Trace messages** at the bottom of each run lists every message in i
 
 **The problem.** Agents revise themselves constantly. They answer provisionally, call a tool, and answer again. Some revisions are corrections the new evidence demands. Others are regressions the evidence flatly contradicts. From the outside both look the same: *the answer changed*. A diff alerts on every one of them. Reading the whole trace by hand doesn't scale.
 
-**The solution.** TraceVerdict takes the agent's own chronological trace, finds the earlier and final answers, and lists what changed by item. It then asks a reviewer model whether the evidence logged *between* the two answers earned each change. It accepts the answer only with receipts. Every citation must be an exact text quote or an exact JSON field from a message logged **before** the final answer. The server checks each one mechanically. A citation that does not match makes the finding `unverifiable`, never silently accepted. Only verified contradictions become alerts.
+**The solution.** TraceVerdict takes the agent's chronological trace, in which the provisional and final answers carry structured `findings` with stable item IDs. It lists what changed by item, then asks a reviewer model whether the evidence logged *between* the two answers earned each change. The server checks every citation the reviewer returns. Each must be an exact text quote, or an exact scalar JSON field, from a message logged **before** the final answer. A `supported_correction` must cite a non-assistant message between the two answers, and a `contradicted` verdict must cite a non-assistant source. `insufficient_evidence` may cite nothing. A citation that does not match, or a verdict without its required source, makes the finding `unverifiable` rather than silently accepting it. Only verified contradictions become alerts.
 
 **What makes it different.**
 
@@ -168,7 +168,7 @@ flowchart TB
     D["Public demo<br/>{ example: kubernetes | berkeley }"] -->|"Redis reservation<br/>3 public calls in total"| G
     G --> V --> B --> R --> C
     C -->|"exact quote or JSON field<br/>in a message before the final answer"| OK --> A
-    C -->|"no exact match"| NO
+    C -->|"no exact match, or required source missing"| NO
 ```
 
 The baseline needs no model. It takes the last two assistant messages that carry `findings` and lists every item whose conclusion or recommendation changed. Simple Markdown, whitespace and citation-field edits are ignored. The reviewer sees the trace only up to the final answer, together with that baseline. The model decides what the evidence means. The server decides whether the evidence exists.
@@ -248,16 +248,16 @@ curl.exe -sS --fail-with-body -H "Authorization: Bearer $env:REVIEW_API_TOKEN" -
 
 Use `@traces/b09.json` for Berkeley. Authorized requests make one GPT-6.2 Astra call at medium reasoning after validation. The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"example":"berkeley"}`. It reviews only these server-owned traces.
 
-**Input.** POST a JSON array of 2–128 messages in chronological order. Each has a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant` or `tool`) and `content` (a string, object or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. Item IDs must be stable and unique within each answer. The recommendation can be omitted and the findings array may be empty. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
+**Input.** POST a JSON array of 2–128 messages in chronological order. Each has a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant` or `tool`) and `content` (a string, object or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. JSON-string content is decoded before validation. Item IDs must be unique within each answer, and the same subject needs the same ID in both answers for the change to line up. Conclusions must be non-empty text. The recommendation can be omitted and the findings array may be empty. A trace without two such answers is rejected with `400 invalid_trace`. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
 
-**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. `findings` holds the review for each change. A verified result includes a verdict, a short reason and evidence. Each citation is an exact text quote `{ messageId, quote }` or an exact scalar field `{ messageId, path, value }`.
+**Output.** `baseline` identifies the compared messages and lists changes by item ID with their before and after values. `findings` holds one review for each changed item. Unchanged items are not reviewed. A verified result includes a verdict, a short reason and up to six citations. Each citation is an exact text quote `{ messageId, quote }` or an exact scalar field `{ messageId, path, value }`, taken from a message before the final answer.
 
-| Verdict | Meaning |
-| --- | --- |
-| `supported_correction` | Intervening evidence justifies the change. |
-| `contradicted` | The final claim conflicts with logged evidence. Verified ones become `alerts`. |
-| `insufficient_evidence` | The record does not resolve whether the change was justified. |
-| *(status `unverifiable`)* | A citation failed verification. The result carries an `issue` instead of a verdict. |
+| Verdict | Meaning | Citations required to verify |
+| --- | --- | --- |
+| `supported_correction` | Intervening evidence justifies the change. | At least one from a non-assistant message between the two answers |
+| `contradicted` | The final claim conflicts with logged evidence. Verified ones become `alerts`. | At least one from a non-assistant message |
+| `insufficient_evidence` | The record does not resolve whether the change was justified. | None. Any citations given must still match |
+| *(status `unverifiable`)* | A citation failed to match, a required source was missing, or the reviewer's result was malformed. | The result carries an `issue` instead of a verdict |
 
 A field citation's [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) starts at the decoded message's `content`. Array indices start at zero. In object keys, write `~0` for `~` and `~1` for `/`. The cited field must exist, and its JSON type and value must match exactly. A removal quotes the earlier finding and identifies the final message examined. `provider` reports the model, latency and token usage.
 
@@ -329,12 +329,12 @@ The public demo uses an atomic Redis reservation shared by both examples and eve
 
 - **The evaluation is small.** M4 has four traces and 11 items with exactly one confirmed mistake. Detection is *untested* on three of the four traces. The results show the reviewer behaving well on this cohort. They are not a benchmark.
 - **One false alert, one hedge, two over-calls.** B1028 Item 33 was alerted against the frozen label. K34 `KEP-3973` came back `insufficient_evidence` because the release note did not settle it. On K33, `KEP-4974` and `KEP-4004` were called supported corrections where the labels judged the answers materially unchanged. Neither raised an alert.
-- **The server verifies existence, not meaning.** It proves that every cited quote or field appears exactly in a message before the final answer. Whether that evidence *supports* the verdict is the reviewer model's judgment, from a single GPT-6.2 Astra call.
+- **The server verifies existence, not meaning.** It proves that every cited quote or field appears exactly in a message before the final answer, and that corrections and contradictions cite a source. Whether that evidence *supports* the verdict is the reviewer model's judgment, from a single GPT-6.2 Astra call. An `insufficient_evidence` verdict can verify with no citations at all.
 - **It needs structure.** Answers must carry `findings` with stable `item_id`s, and only the last two such answers are compared. Free-text agents need an adapter like the catalog example's.
 - **Citations can fail verification.** The original catalog review was `unverifiable` because its quote did not occur in the cited message. The rejected quote was not kept, so the exact cause is unknown. Later replays of the same trace verified with field citations, but any review can still return a citation that fails, and such findings are never promoted to alerts.
 - **Fresh public reviews are scarce by design.** Three attempts in total across every visitor and instance. Once spent, the desk shows the saved capture.
 - **Costs are estimates** from reported token usage at standard published prices, not invoices.
-- **Two curated runs in the UI.** Any trace can be reviewed over HTTP, but the desk renders only `K35` and `B09`.
+- **Two curated runs in the UI.** Authorized callers can review any trace that meets the [input format](#api-reference) over HTTP, but the desk renders only `K35` and `B09`.
 - **No license file yet.** The repository does not currently grant an open-source license.
 
 ## 🗂 Project structure
@@ -379,7 +379,7 @@ The README hero is generated, not drawn. [`docs/assets/hero/build.py`](docs/asse
 
 TraceVerdict was built for **Agent Stack 48**, in the **Tools & Toolkits for AI Agents** track. It is a tool that agents and the people running them can call:
 
-- **One HTTP endpoint** takes any chronological trace and returns verdicts, receipts and alerts as JSON.
+- **One HTTP endpoint** takes a chronological trace with two structured `findings` answers and returns the baseline, verdicts and alerts as JSON.
 - **An adapter pattern**, shown end to end with an independent agent, plus receipts that capture messages, tool I/O, hashes, latency and estimated spend.
 - **Offline verifiers** that recheck any receipt's citations with no network and no keys.
 - **A visual desk** that makes a single verdict legible in seconds, for whoever has to trust the agent.
@@ -388,5 +388,5 @@ TraceVerdict was built for **Agent Stack 48**, in the **Tools & Toolkits for AI 
 <br/>
 <img src="docs/assets/mark.svg" width="72" alt="TraceVerdict mark: a logged line, a highlighted line and the reviewer's thread between them.">
 <br/>
-<sub><b>Every quote verbatim. Every verdict cites its line.</b></sub>
+<sub><b>Every cited quote verbatim. Every alert tied to its line.</b></sub>
 </div>
