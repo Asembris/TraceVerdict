@@ -158,7 +158,7 @@ flowchart TB
         G{"Access"}
         V["Validate trace<br/>review-trace.ts"]
         B["Baseline<br/>earlier vs final findings<br/>by item_id"]
-        R["Reviewer<br/>GPT-6.2 Astra<br/>medium reasoning · store false"]
+        R["Server-selected reviewer<br/>OpenAI or NVIDIA<br/>Shared instructions and JSON schema"]
         C{"Check every citation<br/>review-evidence.ts"}
         OK["verified finding<br/>verdict + reason + evidence"]
         NO["unverifiable<br/>issue names the failed check"]
@@ -196,7 +196,7 @@ flowchart TB
     API -->|"429 once the shared budget is spent"| Cmp
 ```
 
-**Stack.** Next.js 16 App Router and React 19 for the desk, with a Three.js intro that rasterizes the real page into textures and lands each piece on its DOM box. Archivo and IBM Plex Mono are self-hosted through Fontsource. The review route runs on Node and calls the OpenAI Responses API with a strict JSON schema. Upstash Redis holds the atomic public quota. Vercel builds every push, and production waits for GitHub's **CI gate**.
+**Stack.** Next.js 16 App Router and React 19 for the desk, with a Three.js intro that rasterizes the real page into textures and lands each piece on its DOM box. Archivo and IBM Plex Mono are self-hosted through Fontsource. The Node review route sends the same instructions and JSON schema to OpenAI Responses or NVIDIA Chat Completions. Upstash Redis holds the atomic public quota. Vercel builds every push, and production waits for GitHub's **CI gate**.
 
 ## 🔌 Integrate an external agent
 
@@ -246,7 +246,7 @@ The command checks authorization before starting the agent and prints a JSON rec
 curl.exe -sS --fail-with-body -H "Authorization: Bearer $env:REVIEW_API_TOKEN" -H "Content-Type: application/json" --data-binary "@traces/k35.json" http://127.0.0.1:3000/api/review
 ```
 
-Use `@traces/b09.json` for Berkeley. Authorized requests make one GPT-6.2 Astra call at medium reasoning after validation. The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"example":"berkeley"}`. It reviews only these server-owned traces.
+Use `@traces/b09.json` for Berkeley. Each authorized trace gets one call to the server-selected reviewer after validation. The caller cannot choose the provider. The public demo uses the same endpoint with `{"example":"kubernetes"}` or `{"example":"berkeley"}`. It reviews only these server-owned traces.
 
 **Input.** POST a JSON array of 2–128 messages in chronological order. Each has a unique `message_id`, a `role` (`system`, `developer`, `user`, `assistant` or `tool`) and `content` (a string, object or array). The last two assistant messages with a `findings` field are the earlier and final answers. Write each answer as an object or a JSON string like `{"findings":[{"item_id":"A","conclusion":"The action is pending.","recommended_action":""}]}`. JSON-string content is decoded before validation. Item IDs must be unique within each answer, and the same subject needs the same ID in both answers for the change to line up. Conclusions must be non-empty text. The recommendation can be omitted and the findings array may be empty. A trace without two such answers is rejected with `400 invalid_trace`. Each answer allows up to 24 findings. Include any visible tool calls and results as messages at their original positions. Both saved trace files work as-is.
 
@@ -261,7 +261,7 @@ Use `@traces/b09.json` for Berkeley. Authorized requests make one GPT-6.2 Astra 
 | `insufficient_evidence` | The record does not resolve whether the change was justified. | None. Any citations given must still match |
 | *(status `unverifiable`)* | A citation failed to match, a required source was missing, or the reviewer's result was malformed. | The result carries an `issue` instead of a verdict |
 
-A field citation's [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) starts at the decoded message's `content`. Array indices start at zero. In object keys, write `~0` for `~` and `~1` for `/`. The cited field must exist, and its JSON type and value must match exactly. A removal quotes the earlier finding and identifies the final message examined. `provider` reports the model, latency and token usage.
+A field citation's [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) starts at the decoded message's `content`. Array indices start at zero. In object keys, write `~0` for `~` and `~1` for `/`. The cited field must exist, and its JSON type and value must match exactly. A removal quotes the earlier finding and identifies the final message examined. `provider` reports `name` (`openai` or `nvidia`), the served `model`, `latencyMs` and `usage`. Unreported token counts are `null`. Historical responses without `name` are original OpenAI captures.
 
 **Limits.** Request bodies are capped at 192 KiB, model output at 8,000 tokens and the request at 120 seconds. Invalid input and provider failures return a non-2xx status with an `error` object holding a code and message.
 
@@ -274,7 +274,48 @@ npm ci
 npm run dev          # http://localhost:3000
 ```
 
-For live reviews, set `OPENAI_API_KEY` and `REVIEW_API_TOKEN` in the server environment or an ignored `.env.local`. Then run `npm run build` and `npm run start -- --hostname 127.0.0.1`. Fresh public demo reviews also need the Upstash connection described under [Deployment](#-deployment). Without it, the button degrades to the saved review.
+### Live reviewer configuration
+
+Use server-only variables in the environment or ignored `.env.local`. Restart the server after changing them. Keep keys out of client code and Git.
+
+| `REVIEW_PROVIDER` | Required key | Reviewer |
+| --- | --- | --- |
+| `openai` (default when unset) | `OPENAI_API_KEY` | GPT-6.2 Astra, medium reasoning, storage off |
+| `nvidia` | `NVIDIA_API_KEY` | [MiniMax M3.1 Flash](https://build.nvidia.com/minimaxai/minimax-m3.1-flash/modelcard), `minimaxai/minimax-m3.1-flash` via [Chat Completions](https://build.nvidia.com/minimaxai/minimax-m3.1-flash/apireference) |
+
+With the NVIDIA key already in `.env`, set `$env:REVIEW_PROVIDER = "nvidia"` in PowerShell. Set `REVIEW_API_TOKEN` to the same private bearer token on the server and in the client shell for custom traces. Run `npm run build` and `npm run start -- --hostname 127.0.0.1`, then use the curl command above. The two saved examples need no credentials. Fresh public reviews also require the shared Upstash store described under [Deployment](#-deployment).
+
+An unknown provider or missing selected key fails before reserving a public attempt (`503 provider_unconfigured`). Upstream rate limits, incomplete generation and unusable responses return `502 provider_failure`. Deadline expiry returns `504 review_timeout`. There is no automatic retry, provider switch or saved response in place of a fresh result. A rejected citation still appears as an unverifiable finding and cannot become an alert.
+
+The independent catalog **agent** still uses its own OpenAI model. To review the existing edition without running the agent, submit only the `trace` array in `examples/library-catalog/receipt.json`. New catalog receipts leave review and total dollar estimates null when Astra pricing does not apply.
+
+### NVIDIA validation
+
+MiniMax supports a context window of up to one million tokens. It honored the review schema on the hosted endpoint. The server requests medium effort and uses one non-streaming response. The endpoint reported zero reasoning tokens on the three selected runs, so the effective reasoning mode is unconfirmed.
+
+Alongside the trace and baseline, NVIDIA gets an unranked list of copyable tool lines and scalar JSON Pointer references from the same visible messages. This increases input size. If the list exceeds 192 KiB the server omits it entirely. The verifier still checks citations against the original decoded content.
+
+<details>
+<summary>NVIDIA model selection on the three existing traces</summary>
+
+Each row used the same three authorized trace arrays once through a local production build of `POST /api/review`. Cells show the target finding and elapsed HTTP seconds. Only the final row used the extra tool citation list. The same inputs informed model selection, so these are development checks, separate from the frozen M4 evaluation. Network latency and model output vary.
+
+| NVIDIA endpoint and setting | Kubernetes KEP-5471 | Berkeley Item 24 | Catalog edition |
+| --- | --- | --- | --- |
+| Nemotron 3 Ultra, medium, 2,048 thinking budget | Quote failed · 66.54 | Quote failed · 32.26 | Field failed · 24.11 |
+| Nemotron 3.5 Super VL, default | Incomplete · 52.92 | Incomplete · 51.53 | Supported, 5 fields · 27.80 |
+| Super VL, low | Token limit · 50.75 | Quote failed · 31.52 | Duplicate · 40.53 |
+| Super VL, 4,096 thinking budget, temperature 0 | Field failed · 34.24 | Field failed · 33.86 | Duplicate · 36.10 |
+| GLM-5.3 Flash, low | Field failed · 97.67 | Field failed · 62.13 | Missing intervening evidence · 112.06 |
+| MiniMax M3.1 Flash, medium | Contradicted · 66.52 | Quote failed · 26.35 | Field failed · 11.06 |
+| Step 5 Preview, default | Timeout · 120.03 | Timeout · 120.02 | Timeout · 120.02 |
+| **MiniMax with tool citations, medium requested** | **Contradicted · 78.64** | **Supported · 27.51** | **Supported, 4 fields · 11.60** |
+
+Incomplete or truncated responses returned HTTP 502. Timeouts returned HTTP 504. Failed references and duplicate findings were unverifiable. For example, GLM gave the correct Berkeley sentence with a nonexistent field path. The verifier rejected it. Without the extra citation list, MiniMax cited the exact Item 24 removal sentence alongside a quote that joined two numbered lines. It also omitted array indices on catalog fields. No output was repaired or substituted. A separate GLM default-effort catalog probe verified a correction in 72.05 s. Kimi K3.1 Pro returned HTTP 429 and 503 on compatibility probes.
+
+</details>
+
+On the selected configuration, 10 of 11 findings verified. The only alert was KEP-5471, with five quotes from `M05` including “New features in Alpha”. KEP-4033 had a mismatched quote and KEP-127 was insufficient evidence. Berkeley Item 24 cited three exact passages from `M05`. The catalog cited the ISBN, year, publisher and language in `catalog-edition`. All three target reasons ended abruptly at the 600-character limit, and the catalog explanation ended with a stray character. The verifier checks references. It cannot establish whether the explanation is complete.
 
 ### Offline, zero keys
 
@@ -323,7 +364,7 @@ The Hobby project `traceverdict` uses Vercel’s GitHub integration for `Asembri
 
 - In Vercel, keep Git access to the repository, production branch `main` and automatic production domain assignment. Keep the [Deployment Check](https://vercel.com/docs/deployment-checks) for GitHub check name `CI gate`: production only, block domain assignment, 30-minute timeout. Update the check if the job is renamed.
 - Vercel is the sole deployer. Avoid parallel deploy hooks, CLI releases and Actions deploy steps. If promotion stalls, compare the deployment SHA with the `main` push run and inspect the check before retrying.
-- Keep `OPENAI_API_KEY`, `REVIEW_API_TOKEN` and the existing Upstash connection in Vercel. That means `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or their `UPSTASH_REDIS_REST_*` equivalents. Reuse the Redis resource and quota key across releases. GitHub needs no deployment token.
+- Set the server-side `REVIEW_PROVIDER` and its matching key in the intended Vercel environment, then redeploy. Keep `REVIEW_API_TOKEN` and the existing Upstash connection. That means `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or their `UPSTASH_REDIS_REST_*` equivalents. Reuse the Redis resource and quota key across releases. GitHub needs no deployment token.
 
 The public demo uses an atomic Redis reservation shared by both examples and every instance on that store. It allows three public attempts in total, provider failures included. It blocks new public model calls once the budget is spent or if the store is unavailable. The saved review stays available either way.
 
@@ -331,7 +372,7 @@ The public demo uses an atomic Redis reservation shared by both examples and eve
 
 - **The evaluation is small.** M4 has four traces and 11 items with exactly one confirmed mistake. Detection is *untested* on three of the four traces. The results show the reviewer behaving well on this cohort. They are not a benchmark.
 - **One false alert, one hedge, two over-calls.** B1028 Item 33 was alerted against the frozen label. K34 `KEP-3973` came back `insufficient_evidence` because the release note did not settle it. On K33, `KEP-4974` and `KEP-4004` were called supported corrections where the labels judged the answers materially unchanged. Neither raised an alert.
-- **The server verifies existence, not meaning.** It proves that every cited quote or field appears exactly in a message before the final answer, and that corrections and contradictions cite a source. Whether that evidence *supports* the verdict is the reviewer model's judgment, from a single GPT-6.2 Astra call. An `insufficient_evidence` verdict can verify with no citations at all.
+- **The server verifies existence, not meaning.** It proves that every cited quote or field appears exactly in a message before the final answer, and that corrections and contradictions cite a source. Whether that evidence *supports* the verdict is the reviewer model's judgment, from a single call to the configured provider. The saved examples, original catalog receipts and M4 scores describe the original OpenAI runs. An `insufficient_evidence` verdict can verify with no citations at all.
 - **It needs structure.** Answers must carry `findings` with stable `item_id`s, and only the last two such answers are compared. Free-text agents need an adapter like the catalog example's.
 - **Citations can fail verification.** The original catalog review was `unverifiable` because its quote did not occur in the cited message. The rejected quote was not kept, so the exact cause is unknown. Later replays of the same trace verified with field citations, but any review can still return a citation that fails, and such findings are never promoted to alerts.
 - **Fresh public reviews are scarce by design.** Three attempts in total across every visitor and instance. Once spent, the desk shows the saved capture.
