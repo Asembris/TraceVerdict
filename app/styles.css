@@ -325,8 +325,7 @@ figcaption code {
 .judgment-reason { max-width: 62ch; color: var(--on-desk-muted); font-size: .98rem; }
 .judgment-reason strong { color: var(--pen-desk); font-weight: 700; }
 [data-tone="supported"] .judgment-reason strong { color: var(--stet-desk); }
-.inspect-evidence { display: contents; }
-.inspect-evidence > summary {
+.inspect-evidence {
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -338,10 +337,10 @@ figcaption code {
   font-weight: 650;
   font-size: .92rem;
 }
-.inspect-evidence > summary:hover { background: #ffffff; }
-.inspect-evidence[open] > summary svg { rotate: 180deg; }
+.inspect-evidence:hover { background: #ffffff; }
+.inspect-evidence[aria-expanded="true"] svg { rotate: 180deg; }
+.evidence-panel { grid-column: 1 / -1; }
 .evidence-body {
-  grid-column: 1 / -1;
   padding: 1.6rem clamp(1.1rem, 2.4vw, 2rem) 1.4rem;
   color: var(--ink);
   background: var(--paper);
@@ -452,6 +451,7 @@ li summary > code { font-size: .85rem; font-weight: 600; }
 .review-row-body figcaption a { color: var(--focus-paper); }
 .timeline details, #trace { scroll-margin: 1.4rem; }
 .timeline details:target { outline: 2px solid var(--pen-paper); outline-offset: -2px; }
+.timeline summary::after { margin-left: .9rem; }
 .timeline summary .role {
   margin-left: auto;
   padding: .05rem .45rem;
@@ -460,7 +460,6 @@ li summary > code { font-size: .85rem; font-weight: 600; }
   border-radius: 1rem;
   font: 500 .72rem var(--mono);
 }
-.timeline summary .role + * { margin-left: 0; }
 .timeline li[data-role="tool"] summary > code { color: #7a5a00; }
 .timeline li[data-role="assistant"] summary > code { color: var(--focus-paper); }
 .message-body p { margin: .6rem 0; font-size: .94rem; }
@@ -502,7 +501,7 @@ li summary > code { font-size: .85rem; font-weight: 600; }
   .skipped { padding-block: .15rem; font-size: .68rem; }
   .decision-row { grid-template-columns: minmax(0, 1fr); margin-top: 1.1rem; gap: .9rem; }
   .judgment-reason { font-size: .9rem; }
-  .inspect-evidence > summary { justify-self: stretch; justify-content: center; }
+  .inspect-evidence { justify-self: stretch; justify-content: center; }
   .answer-comparison { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
   .file { border-radius: 1rem 1rem 0 0; }
   .lower { padding-block: 2rem 4rem; }
@@ -518,3 +517,4 @@ li summary > code { font-size: .85rem; font-weight: 600; }
 @media (max-height: 34rem) and (orientation: landscape) {
   .headline { font-size: clamp(1.6rem, 4.4vw, 2.6rem); }
 }
+.review-row-body figcaption span { color: var(--graphite-light); font-weight: 450; font-family: var(--mono); font-size: .76rem; }

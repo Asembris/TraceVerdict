@@ -17,6 +17,31 @@ const fieldLabels = {
   recommendedAction: "Recommendation changed",
 };
 
+const numbered = /^(\d{3,5}) /;
+
+// A quoted span of a logged source: keep the text exact, and set its line numbers in the margin colour.
+function Verbatim({ text }: { text: string }) {
+  return (
+    <pre className="record-text">
+      {text.split("\n").map((line, index) => {
+        const number = numbered.exec(line)?.[1];
+        return (
+          <span key={index}>
+            {index > 0 && "\n"}
+            {number ? <><span className="ln">{number}</span>{line.slice(number.length)}</> : line}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}
+
+function lineSpan(quote: string) {
+  const numbers = quote.split("\n").map((line) => numbered.exec(line)?.[1]).filter(Boolean);
+  if (!numbers.length) return null;
+  return numbers.length === 1 ? `line ${numbers[0]}` : `lines ${numbers[0]}–${numbers.at(-1)}`;
+}
+
 function FindingRow({ finding }: { finding: ReviewedFinding }) {
   const label = reviewLabel(finding);
   return (
@@ -31,9 +56,9 @@ function FindingRow({ finding }: { finding: ReviewedFinding }) {
                 <figure key={`${ref.messageId}:${index}`}>
                   <figcaption>
                     <a href={`#message-${ref.messageId}`}>Message {ref.messageId}</a>
-                    {"path" in ref && <> → <code>{ref.path || '""'}</code></>}
+                    {"path" in ref ? <> → <code>{ref.path || '""'}</code></> : <span>{lineSpan(ref.quote)}</span>}
                   </figcaption>
-                  <pre>{"quote" in ref ? ref.quote : JSON.stringify(ref.value)}</pre>
+                  {"quote" in ref ? <Verbatim text={ref.quote} /> : <pre>{JSON.stringify(ref.value)}</pre>}
                 </figure>
               ))}
             </>
