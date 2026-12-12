@@ -281,6 +281,40 @@ test.describe("Chrome motion", () => {
     await expect(page.locator("#evidence")).toBeHidden();
   });
 
+  test("reopening the evidence drawer mid-close resumes from its height and finishes open", async ({ page }) => {
+    await page.goto("/");
+    const toggle = page.getByRole("button", { name: "Inspect evidence" });
+    const drawer = page.locator("#evidence");
+    await toggle.click();
+    await expect.poll(() => drawer.evaluate((el) => el.getAnimations().length)).toBe(0);
+    const full = await drawer.evaluate((el) => el.getBoundingClientRect().height);
+    expect(full).toBeGreaterThan(200);
+
+    await toggle.click();
+    await expect.poll(() => drawer.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(full - 20);
+    // Record every rendered frame from just before the reopen until the drawer settles.
+    const midway = await drawer.evaluate((el) => {
+      const frames: number[] = [];
+      (window as unknown as { frames_: number[] }).frames_ = frames;
+      const sample = () => {
+        frames.push(el.getBoundingClientRect().height);
+        if (frames.length < 120) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+      return el.getBoundingClientRect().height;
+    });
+    expect(midway).toBeGreaterThan(20);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => drawer.evaluate((el) => el.getAnimations().length), { timeout: 3000 }).toBe(0);
+    const frames = await page.evaluate(() => (window as unknown as { frames_: number[] }).frames_);
+    // No frame may drop back towards zero: the reopen starts where the close had reached.
+    expect(Math.min(...frames)).toBeGreaterThan(midway * .8);
+    await expect(drawer).toBeVisible();
+    expect(Math.abs(await drawer.evaluate((el) => el.getBoundingClientRect().height) - full)).toBeLessThan(2);
+    await expect(page.getByTestId("evidence-343")).toBeVisible();
+  });
+
   test("the bar glazes, steps aside while reading down and returns on the way up", async ({ page }) => {
     await page.goto("/");
     const bar = page.locator(".site-bar");
@@ -303,6 +337,18 @@ test.describe("Chrome motion", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.locator("main")).toBeFocused();
   });
+});
+
+test("without motion, the evidence drawer opens, closes and reopens instantly", async ({ page }) => {
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: "Inspect evidence" });
+  const drawer = page.locator("#evidence");
+  await toggle.click();
+  await toggle.click();
+  await expect(drawer).toBeHidden();
+  await toggle.click();
+  await expect(drawer).toBeVisible();
+  expect(await drawer.evaluate((el) => el.getAnimations().length)).toBe(0);
 });
 
 test("without motion, disclosures toggle instantly", async ({ page }) => {

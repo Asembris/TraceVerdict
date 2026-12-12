@@ -27,7 +27,9 @@ export function EvidenceDisclosure({ children }: { children: ReactNode }) {
   useEffect(() => {
     const element = panel.current!;
     if (open !== shown.current) {
-      const from = shown.current ? element.getBoundingClientRect().height : 0;
+      // Start from what is on screen: mid-close the panel is still visible at some height, and a
+      // reopen must continue from there rather than from zero. Only a hidden panel starts at 0.
+      const from = element.hidden ? 0 : element.getBoundingClientRect().height;
       shown.current = open;
       if (open) {
         element.hidden = false;
