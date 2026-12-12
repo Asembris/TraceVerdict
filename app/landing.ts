@@ -127,7 +127,7 @@ function scrollSheet(lines: string[], keyLine: number, record: Element, line: El
     if (index === keyIndex) return;
     const y = index < keyIndex ? index * pitch + pitch / 2 : above + keyBox.height + (index - keyIndex - 1) * pitch + pitch / 2;
     const [label, ...rest] = text.split(" ");
-    context.fillStyle = "#7d8597";
+    context.fillStyle = "#606b80";
     context.fillText(label, number.left - card.left, y);
     context.fillStyle = "#172036";
     context.fillText(rest.join(" "), body.left - card.left, y);
