@@ -54,8 +54,9 @@ Open [localhost:3000](http://localhost:3000).
 
 ## Inspect a claim
 
-- **Kubernetes** opens on the KEP-5471 contradiction. Click **Inspect evidence** to see the Alpha heading at lines 343–344, the numeric toleration passage at lines 405–410, and the original answers.
-- Click **Berkeley** for the Item 24 supported correction. **Inspect evidence** opens the earlier uncertainty and the action record at line 459, where the City Manager removed Item 24 from the agenda.
+- **Kubernetes** opens on the KEP-5471 contradiction. Once per tab, a skippable four-second Three.js intro reads down the fetched release notes to line 0343, *New features in Alpha*, strikes the agent's *stable/GA*, and lands each piece on the page. With reduced motion, a previous viewing, or no WebGL, the page opens directly.
+- On the desk, the yellow highlight marks what the logged source says, and the red or green pen marks the claim it contradicts or supports. The thread joins the two. Tap a numbered record line to open the logged evidence on that line, or click **Inspect evidence** to see lines 343–344 and 405–410 and the original answers.
+- Click **Berkeley** for the Item 24 supported correction. The earlier answer appears struck through above the revised one, and line 0459 records that the City Manager removed Item 24 from the agenda.
 - **Simple diff** shows the earlier and final findings by item. **TraceVerdict** shows the evidence verdicts for the same response. **Run fresh review** requests a new result for the selected example. Click **Saved review** to return to the M2 capture.
 
 **Trace messages** shows the original message IDs and order. Open **Tool request** (`M04`) and **Tool result** (`M05`) for the call ID and full numbered snapshot. Each snapshot links to its public source and shows the recorded document hash.

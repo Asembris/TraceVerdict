@@ -1,0 +1,382 @@
+/* Chrome: the bar that rides over the desk, the motion of every disclosure, and the closing plate. */
+
+:root { --bar: 4.4rem; --spring: cubic-bezier(.34, 1.36, .5, 1); --out: cubic-bezier(.22, 1, .36, 1); }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+html { scroll-padding-top: calc(var(--bar) + 1rem); }
+.desk { padding-top: var(--bar); }
+main:focus { outline: none; }
+
+/* ---------- The bar ---------- */
+.topbar-inner {
+  min-height: var(--bar);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+.site-bar {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  transition: translate .5s var(--out), background-color .35s ease, box-shadow .35s ease, backdrop-filter .35s ease;
+}
+.site-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: linear-gradient(#172036eb, #172036d6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 1px 0 #ffffff12, 0 18px 40px -28px #03060e;
+  transition: opacity .35s ease;
+}
+.site-bar[data-glazed]::before { opacity: 1; }
+.site-bar[data-away] { translate: 0 calc(-100% - 4px); }
+.read-thread {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--highlighter), var(--pen-desk) 70%);
+  transform-origin: 0 50%;
+  scale: var(--progress, 0) 1;
+  opacity: 0;
+  transition: opacity .35s ease;
+}
+.site-bar[data-glazed] .read-thread { opacity: 1; }
+
+.brand {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: .62rem;
+  color: var(--on-desk);
+  text-decoration: none;
+  border-radius: .4rem;
+}
+.brand-word { font-size: 1.2rem; font-weight: 480; font-stretch: 87.5%; letter-spacing: -.012em; }
+.brand-word b { font-weight: 780; }
+.brand-mark { flex: none; width: 1.75rem; height: 1.75rem; fill: none; stroke-linecap: round; overflow: visible; }
+.brand-line { stroke: currentColor; stroke-width: 2.6; }
+.brand-highlight { fill: var(--highlighter); }
+.brand-thread { stroke: var(--pen-desk); stroke-width: 2.2; stroke-dasharray: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-highlight { transform-origin: 3px 19px; transition: scale .45s var(--out); }
+  .brand:hover .brand-highlight { animation: swipe .55s var(--out); }
+  .brand:hover .brand-thread { animation: ink .6s var(--out) .12s backwards; }
+}
+@keyframes swipe { from { scale: 0 1; } to { scale: 1 1; } }
+
+.site-bar nav {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: .15rem;
+  padding: .28rem;
+  border-radius: .75rem;
+  background: #0b1222b3;
+  box-shadow: inset 0 0 0 1px #ffffff10, inset 0 1px 0 #ffffff08;
+}
+.nav-pill {
+  position: absolute;
+  z-index: -1;
+  inset: .28rem auto .28rem 0;
+  border-radius: .5rem;
+  background: var(--paper);
+  box-shadow: 0 1px 0 #fff inset, 0 6px 16px -8px #000a, 0 1px 2px #0005;
+  transition: translate .55s var(--spring), width .55s var(--spring);
+}
+.site-bar nav a {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .48rem .95rem .5rem .8rem;
+  color: var(--on-desk-muted);
+  border-radius: .5rem;
+  font-size: .9rem;
+  font-weight: 620;
+  text-decoration: none;
+  transition: color .3s ease;
+}
+.site-bar nav a:hover { color: var(--on-desk); }
+.site-bar nav a[aria-current] { color: var(--ink); }
+.site-bar nav:not([data-ready]) a[aria-current] { background: var(--paper); }
+.nav-dot {
+  position: relative;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 22%, transparent);
+}
+[data-tone="contradicted"] { --dot: var(--pen-desk); }
+[data-tone="supported"] { --dot: var(--stet-desk); }
+.site-bar nav a[aria-current] .nav-dot { --dot-paper: 1; }
+.site-bar nav a[aria-current][data-tone="contradicted"] .nav-dot { background: var(--pen-paper); }
+.site-bar nav a[aria-current][data-tone="supported"] .nav-dot { background: var(--stet-paper); }
+@media (prefers-reduced-motion: no-preference) {
+  .site-bar nav a[aria-current] .nav-dot::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    color: var(--dot);
+    animation: ping 2.4s var(--out) 1.6s 2 backwards;
+    opacity: 0;
+  }
+}
+@keyframes ping { 0% { scale: .6; opacity: .9; } 70%, 100% { scale: 2.2; opacity: 0; } }
+
+.trace-link {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .5rem .55rem .5rem .8rem;
+  color: var(--on-desk-muted);
+  border-radius: .55rem;
+  font-size: .88rem;
+  font-weight: 620;
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  transition: color .25s ease, background-color .25s ease, box-shadow .25s ease;
+}
+.trace-link svg { width: .95rem; height: .95rem; transition: translate .35s var(--spring); }
+.trace-link:hover { color: var(--on-desk); background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff26; }
+.trace-link:hover svg { translate: 0 2px; }
+
+@media (max-width: 46rem) {
+  :root { --bar: 3.6rem; }
+  .topbar-inner { grid-template-columns: auto 1fr; gap: .6rem; }
+  .brand-word { font-size: 1.04rem; }
+  .brand-mark { width: 1.45rem; height: 1.45rem; }
+  .brand { gap: .45rem; }
+  .site-bar nav { justify-self: end; padding: .22rem; }
+  .nav-pill { inset-block: .22rem; }
+  .site-bar nav a { padding: .38rem .62rem .4rem .55rem; gap: .4rem; font-size: .82rem; }
+  .nav-dot { width: .42rem; height: .42rem; }
+  .trace-link { display: none; }
+}
+@media (max-width: 22.5rem) {
+  .brand-word { font-size: .94rem; }
+  .brand-mark { width: 1.2rem; height: 1.2rem; }
+  .site-bar nav a { padding: .32rem .45rem; font-size: .76rem; gap: .3rem; }
+  .nav-dot { display: none; }
+}
+
+/* ---------- Disclosures ---------- */
+li summary::after { transition: rotate .45s var(--out), margin .45s var(--out); }
+li details[data-state="closing"] > summary::after { rotate: 45deg; margin-top: -.2rem; }
+li details[data-state="opening"] > summary::after { rotate: 225deg; margin-top: .2rem; }
+li summary { transition: background-color .2s ease; }
+.inspect-evidence svg { transition: rotate .45s var(--out); }
+.inspect-evidence { transition: background-color .2s ease, box-shadow .25s ease, translate .2s ease; }
+.inspect-evidence:active { translate: 0 1px; }
+.evidence-panel { min-height: 0; }
+.record-line { transition: background-color .2s ease; }
+.open-hint { transition: translate .35s var(--spring), box-shadow .25s ease; }
+.record-line:hover .open-hint { translate: 2px -1px; box-shadow: 0 4px 10px -6px #17203680; }
+
+/* ---------- The closing plate ---------- */
+.file { border-radius: 1.4rem; position: relative; z-index: 1; box-shadow: 0 30px 60px -30px #03060e; }
+@media (max-width: 46rem) { .file { border-radius: 1rem; } }
+
+.colophon {
+  position: relative;
+  overflow: clip;
+  padding: clamp(4rem, 9vw, 7.5rem) 0 1.6rem;
+  color: var(--on-desk-muted);
+  background:
+    radial-gradient(60vmax 34vmax at 50% 112%, #2a3b63 0%, #22304f 40%, transparent 78%),
+    var(--desk);
+}
+.colophon-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 2.4rem clamp(1.6rem, 3.4vw, 3.4rem);
+}
+.colophon-label {
+  margin-bottom: 1rem;
+  color: var(--on-desk);
+  font-size: .82rem;
+  font-weight: 650;
+}
+.colophon-word {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  color: var(--on-desk);
+  font-size: 1.3rem;
+  font-weight: 760;
+  font-stretch: 87.5%;
+}
+.colophon-word .brand-mark { width: 2rem; height: 2rem; }
+.colophon-pitch {
+  margin: 1.1rem 0 .8rem;
+  max-width: 17em;
+  color: #f4f5f8;
+  font-size: clamp(1.45rem, 2.3vw, 1.95rem);
+  font-weight: 620;
+  font-stretch: 78%;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.colophon-note { max-width: 36ch; font-size: .92rem; line-height: 1.6; }
+.colophon-cases { display: grid; gap: .55rem; padding: 0; list-style: none; }
+.colophon-cases li + li { border: 0; }
+.colophon-cases a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .1rem .7rem;
+  padding: .8rem .9rem .85rem;
+  color: var(--on-desk);
+  text-decoration: none;
+  border-radius: .6rem;
+  background: #ffffff07;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  transition: background-color .25s ease, box-shadow .25s ease, translate .35s var(--spring);
+}
+.colophon-cases a:hover { background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff2a; translate: 0 -2px; }
+.case-run { grid-row: span 2; align-self: start; padding-top: .1rem; color: var(--on-desk-muted); font: 500 .74rem var(--mono); }
+.case-name { font-weight: 640; font-size: .95rem; }
+.case-name span { color: var(--on-desk-muted); font-weight: 450; }
+.case-verdict { display: flex; align-items: center; gap: .45rem; color: var(--dot); font-size: .8rem; font-weight: 650; }
+.case-verdict::before { content: ""; width: .42rem; height: .42rem; border-radius: 50%; background: currentColor; }
+.colophon-legend, .colophon-facts { display: grid; gap: .7rem; margin: 0; }
+.colophon-legend div { display: grid; gap: .1rem; }
+.colophon-legend dt { display: flex; align-items: center; gap: .6rem; color: var(--on-desk); font-size: .88rem; font-weight: 620; }
+.colophon-legend dd, .colophon-facts dd { margin: 0; font-size: .84rem; }
+.colophon-legend dd { padding-left: 3.1rem; }
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 1.45rem;
+  color: var(--ink);
+  border-radius: .25rem;
+  background: var(--paper);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.swatch[data-mark="highlight"] { background: linear-gradient(var(--highlighter), var(--highlighter)) center / 78% 64% no-repeat, var(--paper); }
+.swatch[data-mark="pen"] { background: linear-gradient(var(--pen-paper), var(--pen-paper)) center 56% / 64% 2px no-repeat, var(--paper); }
+.swatch[data-mark="stet"] { background: linear-gradient(var(--stet-paper), var(--stet-paper)) center 82% / 64% 2px no-repeat, var(--paper); }
+.swatch[data-mark="strike"] { color: var(--graphite); background: linear-gradient(var(--graphite), var(--graphite)) center 56% / 64% 1.5px no-repeat, var(--paper); }
+.swatch[data-mark="mono"] { color: var(--graphite-light); font: 500 .66rem var(--mono); }
+.colophon-facts div { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .65rem; border-bottom: 1px solid #ffffff12; }
+.colophon-facts dt { color: var(--on-desk); font-size: .84rem; font-weight: 600; }
+.colophon-facts dd { text-align: right; white-space: nowrap; }
+.colophon-facts code { color: var(--on-desk); font-size: .76rem; }
+.colophon-repo {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: 1.2rem;
+  color: var(--on-desk);
+  font-size: .9rem;
+  font-weight: 620;
+  text-decoration-color: #ffffff40;
+  transition: text-decoration-color .25s ease;
+}
+.colophon-repo:hover { text-decoration-color: var(--highlighter); }
+.colophon-repo svg { width: .95rem; height: .95rem; transition: translate .35s var(--spring); }
+.colophon-repo:hover svg { translate: 0 -2px; }
+
+/* The signature: a wordmark across the plate, "Verdict" highlighted, a pen stroke under it. */
+.colophon-sign { position: relative; margin-top: clamp(3.5rem, 8vw, 6.5rem); user-select: none; }
+.colophon-giant {
+  margin: 0 0 0 -.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.4px #ffffff45;
+  font-size: clamp(3rem, 17.2vw, 14.8rem);
+  font-weight: 780;
+  font-stretch: 75%;
+  line-height: .82;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+}
+.colophon-giant span {
+  --draw: 1;
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+  padding: 0 .04em;
+  border-radius: .03em;
+  background: linear-gradient(var(--highlighter), var(--highlighter)) 0 50% / calc(var(--draw) * 100%) 100% no-repeat;
+}
+.colophon-thread {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: clamp(-2.4rem, -3vw, -1rem);
+  height: clamp(1.8rem, 4vw, 3.6rem);
+  overflow: visible;
+}
+.colophon-thread path { fill: none; stroke: var(--pen-desk); stroke-width: 2.4; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; }
+.thread-dot {
+  position: absolute;
+  left: 94.8%;
+  bottom: calc(clamp(-2.4rem, -3vw, -1rem) + clamp(1.8rem, 4vw, 3.6rem) * (50 / 120));
+  width: .8rem;
+  height: .8rem;
+  border-radius: 50%;
+  background: var(--pen-desk);
+  translate: -50% 50%;
+}
+.colophon-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: clamp(3.4rem, 6vw, 4.6rem);
+  padding-top: 1.3rem;
+  border-top: 1px solid #ffffff14;
+  font-size: .86rem;
+}
+.to-top {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .6rem .95rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 2rem;
+  font-size: .86rem;
+  font-weight: 650;
+  transition: translate .35s var(--spring), box-shadow .3s ease;
+}
+.to-top svg { width: .95rem; height: .95rem; transition: translate .35s var(--spring); }
+.to-top:hover { translate: 0 -2px; box-shadow: 0 10px 24px -12px #000; }
+.to-top:hover svg { translate: 0 -2px; }
+
+/* The plate assembles once, the first time it comes into view. */
+@media (prefers-reduced-motion: no-preference) {
+  .colophon .colophon-col, .colophon-base {
+    opacity: 0;
+    translate: 0 18px;
+    transition: opacity .8s var(--out), translate .9s var(--out);
+    transition-delay: calc(var(--c, 4) * 90ms);
+  }
+  .colophon-giant { opacity: 0; translate: 0 .12em; transition: opacity 1s var(--out) .25s, translate 1.2s var(--out) .25s; }
+  .colophon-giant span { --draw: 0; transition: --draw .8s var(--out) .95s; }
+  .colophon-thread path { stroke-dashoffset: 1; transition: stroke-dashoffset 1.3s cubic-bezier(.6, .05, .2, 1) 1.3s; }
+  .thread-dot { scale: 0; transition: scale .5s var(--spring) 2.5s; }
+  .colophon[data-seen] .colophon-col, .colophon[data-seen] .colophon-base { opacity: 1; translate: 0 0; }
+  .colophon[data-seen] .colophon-giant { opacity: 1; translate: 0 0; }
+  .colophon[data-seen] .colophon-giant span { --draw: 1; }
+  .colophon[data-seen] .colophon-thread path { stroke-dashoffset: 0; }
+  .colophon[data-seen] .thread-dot { scale: 1; }
+}
+
+@media (max-width: 64rem) {
+  .colophon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 40rem) {
+  .colophon-grid { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; }
+  .colophon-pitch { font-size: 1.6rem; }
+  .colophon-base { flex-direction: column-reverse; align-items: flex-start; }
+}

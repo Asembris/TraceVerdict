@@ -1,0 +1,46 @@
+body:has(.intro[open]) { overflow: hidden; }
+.intro {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--on-desk);
+  background: var(--desk);
+  border: 0;
+}
+.intro::backdrop { background: transparent; }
+.intro:focus { outline: none; }
+.intro canvas, .intro-file { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intro-file { inset: auto 0 0; height: auto; background: var(--file); border-radius: 1.4rem 1.4rem 0 0; }
+.intro-caption { position: absolute; z-index: 1; }
+.intro-caption [data-phrase], .intro-caption .stamp { opacity: 0; }
+.intro-caption [data-phrase] { --draw: 0; }
+.intro-caption .pen { --draw: inherit; }
+.intro .intro-bar { position: absolute; inset: 0 0 auto; }
+.intro-bar button {
+  justify-self: end;
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .55rem .85rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: .45rem;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.intro-bar button:hover { background: #fff; }
+.intro-bar button svg { width: .95rem; }
+@media (max-width: 46rem) {
+  .intro-bar button { grid-column: 2; font-size: .8rem; padding: .45rem .7rem; }
+  .intro-file { border-radius: 1rem 1rem 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro[open] { display: none; }
+}
